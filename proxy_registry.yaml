@@ -1,0 +1,46 @@
+# Proxy registry (L3).
+#
+# Every L1 threshold is registered here as an explicit proxy for a real
+# objective. Making the substitution visible - never silent - is what lets
+# L3 watch the gap between "the check is green" and "the goal is met".
+#
+# Required fields per proxy:
+#   id                 unique key, referenced by audit history
+#   check_ref          the L1 check this proxy corresponds to
+#   stands_for         plain-language statement of what passing is meant to imply
+#   true_objective     the real, measurable goal the proxy substitutes for
+#   threshold          the authored line (the livable approximation of "true")
+#   calibrated_against why the line sits here - what capability it was tuned to
+#   set_by / set_on    provenance: who drew the line and when
+#   review_due         when this proxy must be re-justified or retired
+
+proxies:
+  - id: null_rate_lt_2pct
+    check_ref: "L1::null_rate<2%"
+    stands_for: "the model receives sufficiently complete features"
+    true_objective: "downstream prediction recall >= 0.85"
+    threshold: 0.02
+    calibrated_against: "prod capability 2025-Q4; 100% completeness infeasible"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
+  - id: score_in_range
+    check_ref: "L1::score in [0,1]"
+    stands_for: "scores are valid probabilities"
+    true_objective: "calibration error (ECE) <= 0.05"
+    threshold: [0.0, 1.0]
+    calibrated_against: "model output spec"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
+  - id: dup_rate_lt_1pct
+    check_ref: "L1::dup_rate<1%"
+    stands_for: "training signal is not inflated by repeated rows"
+    true_objective: "effective sample size >= 0.95 * nominal"
+    threshold: 0.01
+    calibrated_against: "ingestion dedup capability 2025-Q4"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
