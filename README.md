@@ -57,6 +57,11 @@ print(report.headline)
 
 ## Why three layers
 
+> The full reasoning chain that produced this design — statuses → proxy →
+> integrity threshold → the three layers → the false-green lesson — is captured
+> in [`docs/thought-flow.md`](docs/thought-flow.md).
+
+
 A pass/fail gate (think: a commit status) is an **authored, calibrated proxy** -
 a creator's standard of "true", tempered by what the system can actually achieve.
 It is blind to anything it was not told to assert, and a green proxy can sit on
