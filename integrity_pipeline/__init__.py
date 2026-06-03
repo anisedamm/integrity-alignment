@@ -1,0 +1,30 @@
+"""A three-layer data/ML integrity pipeline with an alignment angle.
+
+Layers
+------
+L1 Integrity   - fast pass/fail gates (the "commit status" of a data batch).
+L2 Observation - describe the nature of the data; never judge, never block.
+L3 Alignment   - treat every threshold as a proxy and watch its gap to the
+                 true objective (anti-Goodhart).
+
+The pipeline's headline output is deliberately not "% green". It is the
+proxy-to-target gap from L3: the live answer to "does pass/fail still mean
+what we think it means?"
+"""
+
+from .l1_integrity import gate, IntegrityResult
+from .l2_observation import observe, Observation
+from .l3_alignment import audit_proxies, AlignmentAlarm, load_registry
+from .pipeline import run_pipeline, PipelineReport
+
+__all__ = [
+    "gate",
+    "IntegrityResult",
+    "observe",
+    "Observation",
+    "audit_proxies",
+    "AlignmentAlarm",
+    "load_registry",
+    "run_pipeline",
+    "PipelineReport",
+]

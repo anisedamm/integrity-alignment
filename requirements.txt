@@ -1,0 +1,12 @@
+# Core runtime - the pipeline runs end to end on these alone.
+pandas>=2.0
+numpy>=1.24
+pyyaml>=6.0
+
+# Test
+pytest>=7.0
+
+# Production swap-ins (optional; the layer contracts are unchanged):
+#   L1 Integrity   -> pandera, great-expectations
+#   L2 Observation -> evidently, whylogs, deepchecks
+#   L3 Alignment   -> prefect or dagster (orchestration), a metrics store

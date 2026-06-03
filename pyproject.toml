@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "integrity-pipeline"
+version = "0.1.0"
+description = "Three-layer data/ML integrity pipeline with an alignment angle"
+requires-python = ">=3.10"
+dependencies = [
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+
+[tool.setuptools]
+packages = ["integrity_pipeline"]
+
+[tool.pytest.ini_options]
+# Put the repo root on sys.path so `import integrity_pipeline` works whether
+# pytest is invoked as `pytest` (console script) or `python -m pytest`.
+# Without this, the bare console script only adds the tests/ dir to the path
+# and the package import fails at collection time - which is exactly what
+# made CI red while a local `python -m pytest` passed.
+pythonpath = ["."]
+testpaths = ["tests"]
