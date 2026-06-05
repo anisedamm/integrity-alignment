@@ -31,6 +31,18 @@ sources:
     set_on: "2026-05-01"
     review_due: "2026-11-01"
 
+  - id: ingest-b
+    name: Internal ingestion B
+    access_class: public
+    permitted_methods: [internal, licensed_api]
+    permitted_licenses: [proprietary, CC-BY-4.0]
+    requires_consent: false
+    authenticity_scheme: none
+    status: active
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
   - id: partner-feed-x
     name: Partner feed X
     access_class: restricted

@@ -22,6 +22,13 @@ from .p1_provenance import (
     load_source_registry,
     hmac_signature,
 )
+from .provenance_store import (
+    ProvenanceStore,
+    StoredRecord,
+    resweep,
+    SweepReport,
+    SweepChange,
+)
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -52,6 +59,11 @@ __all__ = [
     "BatchProvenanceReport",
     "load_source_registry",
     "hmac_signature",
+    "ProvenanceStore",
+    "StoredRecord",
+    "resweep",
+    "SweepReport",
+    "SweepChange",
     "observe",
     "Observation",
     "audit_proxies",
