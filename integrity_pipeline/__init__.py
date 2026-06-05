@@ -25,6 +25,7 @@ from .p1_provenance import (
     default_resolve_ref,
 )
 from .rights import load_rights_registry, make_registry_resolver
+from .provenance_config import ProvenanceAuditConfig
 from .p2_originality import observe_originality, OriginalityObservation
 from .p3_rights_audit import (
     audit_rights,
@@ -79,6 +80,7 @@ __all__ = [
     "default_resolve_ref",
     "load_rights_registry",
     "make_registry_resolver",
+    "ProvenanceAuditConfig",
     "observe_originality",
     "OriginalityObservation",
     "audit_rights",

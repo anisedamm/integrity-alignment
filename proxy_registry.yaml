@@ -87,3 +87,39 @@ audit_config:
     set_by: "anise.damm"
     set_on: "2026-05-01"
     review_due: "2026-11-01"
+
+# --- P2/P3 (provenance) thresholds ---------------------------------------
+#
+# The R2/R3 layers' authored lines, registered like everything else so they are
+# attributed and review-bound (governance.all_reviews_overdue enforces them).
+# provenance_config.ProvenanceAuditConfig.from_registry reads these; the module
+# defaults are only a fallback when the registry omits a value.
+provenance_audit_config:
+  similarity_high:
+    value: 0.3
+    stands_for: "n-gram containment at/above this is 'high overlap' worth attention"
+    calibrated_against: "3-gram containment; below this is ordinary shared phrasing"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+  ack_high:
+    value: 0.5
+    stands_for: "this share of overlap inside quotation reads as 'acknowledged'"
+    calibrated_against: "majority-acknowledged distinguishes citation from copying"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+  max_event_rate:
+    value: 0.1
+    stands_for: "surfaced rights-event rate above this means a source is drifting"
+    calibrated_against: "tolerable surfaced-violation margin before re-review (lower-bound)"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+  min_history:
+    value: 20
+    stands_for: "enough admitted records from a source to judge its event rate"
+    calibrated_against: "smallest sample giving a stable rate estimate"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"

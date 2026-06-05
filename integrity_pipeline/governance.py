@@ -68,14 +68,15 @@ def reviews_overdue(
                 OverdueReview(proxy["id"], "proxy", due, (as_of - due).days)
             )
 
-    for name, cfg in (data.get("audit_config") or {}).items():
-        if not isinstance(cfg, dict) or "review_due" not in cfg:
-            continue
-        due = _parse_date(cfg["review_due"])
-        if due < as_of:
-            overdue.append(
-                OverdueReview(name, "audit_config", due, (as_of - due).days)
-            )
+    for block_name in ("audit_config", "provenance_audit_config"):
+        for name, cfg in (data.get(block_name) or {}).items():
+            if not isinstance(cfg, dict) or "review_due" not in cfg:
+                continue
+            due = _parse_date(cfg["review_due"])
+            if due < as_of:
+                overdue.append(
+                    OverdueReview(name, block_name, due, (as_of - due).days)
+                )
 
     return overdue
 

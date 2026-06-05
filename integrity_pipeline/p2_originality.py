@@ -29,9 +29,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
+from .provenance_config import ProvenanceAuditConfig
+
 DEFAULT_SHINGLE = 3
-SIMILARITY_HIGH = 0.3  # proxy: containment at/above this is "high overlap"
-ACK_HIGH = 0.5         # proxy: this share of overlap acknowledged is "acknowledged"
+# Default cut-offs; the registered values live in provenance_audit_config and
+# are read via ProvenanceAuditConfig (these are only the fallback).
+SIMILARITY_HIGH = ProvenanceAuditConfig().similarity_high
+ACK_HIGH = ProvenanceAuditConfig().ack_high
 
 # Unicode-aware word tokens (letters/digits, accents included), minus underscore.
 _WORD = re.compile(r"[^\W_]+", re.UNICODE)
@@ -95,10 +99,11 @@ def observe_originality(
     text: str,
     corpus: dict[str, str] | Iterable[tuple[str, str]],
     n: int = DEFAULT_SHINGLE,
-    similarity_high: float = SIMILARITY_HIGH,
-    ack_high: float = ACK_HIGH,
+    similarity_high: float | None = None,
+    ack_high: float | None = None,
     semantic_scorer: Callable[[str, str], float] | None = None,
     corpus_version: str | None = None,
+    config: ProvenanceAuditConfig | None = None,
 ) -> OriginalityObservation:
     """Describe `text`'s overlap with `corpus`. Emits, never gates.
 
@@ -108,11 +113,14 @@ def observe_originality(
     unreachable - P2 will not claim a paraphrase it cannot measure). The result
     is a description plus an advisory `category_hint`; nothing here blocks.
 
-    Known limits (see docs/p2-originality-observation.md): containment is
-    whole-text, so a small verbatim passage inside a long document scores low
-    (partial-copy recall); `overlap_spans` are n-grams, not positional; the
-    corpus is assumed to have cleared P1; thresholds should be registered proxies.
+    Thresholds resolve as: explicit argument > `config` (e.g. loaded from the
+    registry) > registered default. Known limits (see docs): whole-text
+    containment misses small partial copies; `overlap_spans` are n-grams, not
+    positional; the corpus is assumed to have cleared P1.
     """
+    cfg = config or ProvenanceAuditConfig()
+    similarity_high = cfg.similarity_high if similarity_high is None else similarity_high
+    ack_high = cfg.ack_high if ack_high is None else ack_high
     items = [
         (sid, doc)
         for sid, doc in (corpus.items() if isinstance(corpus, dict) else corpus)

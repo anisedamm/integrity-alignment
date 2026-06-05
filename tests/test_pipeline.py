@@ -413,13 +413,14 @@ def test_no_proxies_overdue_today():
 
 
 def test_reviews_overdue_detects_lapsed_thresholds():
-    # Far future: every proxy *and* every audit_config threshold is overdue.
+    # Far future: proxies, audit_config, AND provenance_audit_config are overdue.
     overdue = reviews_overdue(REGISTRY, as_of=date(2027, 1, 1))
     kinds = {o.kind for o in overdue}
     ids = {o.item_id for o in overdue}
-    assert kinds == {"proxy", "audit_config"}
+    assert kinds == {"proxy", "audit_config", "provenance_audit_config"}
     assert "null_rate_lt_2pct" in ids        # a proxy
     assert "min_correlation" in ids          # an audit_config knob
+    assert "similarity_high" in ids          # a provenance_audit_config knob
     assert all(o.days_overdue > 0 for o in overdue)
 
 

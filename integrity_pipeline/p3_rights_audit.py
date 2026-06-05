@@ -19,10 +19,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from .provenance_config import ProvenanceAuditConfig
 from .provenance_store import ProvenanceStore
 
-DEFAULT_MAX_EVENT_RATE = 0.1  # proxy: surfaced-event rate above this is drift
-DEFAULT_MIN_HISTORY = 20      # too few admitted records to judge a source
+# Registered values live in provenance_audit_config; these are only the fallback.
+DEFAULT_MAX_EVENT_RATE = ProvenanceAuditConfig().max_event_rate
+DEFAULT_MIN_HISTORY = ProvenanceAuditConfig().min_history
 
 
 @dataclass
@@ -88,10 +90,11 @@ def _in_window(events: list[RightsEvent], window_days: int | None, as_of: date |
 def audit_rights(
     store: ProvenanceStore,
     events: list[RightsEvent],
-    max_event_rate: float = DEFAULT_MAX_EVENT_RATE,
-    min_history: int = DEFAULT_MIN_HISTORY,
+    max_event_rate: float | None = None,
+    min_history: int | None = None,
     window_days: int | None = None,
     as_of: date | None = None,
+    config: ProvenanceAuditConfig | None = None,
 ) -> RightsAuditReport:
     """Audit each trusted source against the rights events on its records.
 
@@ -105,6 +108,10 @@ def audit_rights(
     events within the trailing window (ending `as_of`/today) are considered, so
     a source can recover and stale events stop alarming forever.
     """
+    cfg = config or ProvenanceAuditConfig()
+    max_event_rate = cfg.max_event_rate if max_event_rate is None else max_event_rate
+    min_history = cfg.min_history if min_history is None else min_history
+
     windowed = _in_window(events, window_days, as_of)
 
     by_source: dict[str, list[str]] = {}
