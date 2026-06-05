@@ -65,6 +65,11 @@ is admitted, and the moment it is, it is itself integrity-protected.
 > most-restrictive-wins on access class, consent/authorization, license (via a
 > small license lattice), and jurisdiction (intersection). A derivative whose
 > parents share no jurisdiction is refused as usable nowhere.
+>
+> `attribution` is enforced *at mint* (it must name every parent) and then
+> travels on the record as **audit-trail metadata**; downstream layers trace the
+> building-on via `derived_from` (the spine's taint, P3's back-tracing), so the
+> acknowledgement is recorded and lineage is what is mechanically consumed.
 
 ## 4. Most-restrictive-wins is not a brake — it is what *lets* you build
 

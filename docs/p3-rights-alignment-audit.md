@@ -1,9 +1,9 @@
 # P3 — Rights-Alignment Audit (design spec)
 
-> Status: **specification, not implemented.** The R2/R3 analogue of L3,
-> drilling down from [`information-integrity-spec.md`](information-integrity-spec.md)
+> Status: **implemented** in `integrity_pipeline/p3_rights_audit.py`. The R2/R3
+> analogue of L3, drilling down from [`information-integrity-spec.md`](information-integrity-spec.md)
 > §4. Like L3, P3 **treats every provenance/originality signal as a proxy and
-> watches its gap to the real human value.** No code.
+> watches its gap to the real human value.**
 
 ---
 

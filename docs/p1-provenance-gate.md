@@ -1,6 +1,6 @@
 # P1 — Provenance Gate (design spec)
 
-> Status: **specification, not implemented.** Drill-down of the P1 layer
+> Status: **implemented** in `integrity_pipeline/p1_provenance.py`. Drill-down of the P1 layer
 > sketched in [`information-integrity-spec.md`](information-integrity-spec.md)
 > §4. P1 is the R2 (provenance & rights) analogue of L1: a fast, blocking gate.
 > This document fixes its outcomes, its metadata schema, and the trusted-source

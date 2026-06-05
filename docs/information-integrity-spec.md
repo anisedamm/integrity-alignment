@@ -1,9 +1,10 @@
 # Information integrity — an expanded model (design spec)
 
-> Status: **specification, not implemented.** This document defines an expanded
-> notion of "integrity" for this project and the lines it must not blur, so that
-> if/when it is built, each concern lands in the right layer with honest limits.
-> It deliberately stops short of code.
+> Status: **implemented** across `integrity_pipeline/` (p1_provenance,
+> provenance_store, rights, p2_originality, p3_rights_audit, quarantine,
+> expansion). This document defines the expanded notion of "integrity" and the
+> lines it must not blur, so each concern lands in the right layer with honest
+> limits. The "honest limits" throughout remain accurate.
 
 The existing pipeline (`integrity_pipeline/`) does **data integrity** in the
 classical sense. This spec asks whether "integrity" should also cover *where
@@ -21,11 +22,11 @@ regimes**. The project may span all three, but the code must never conflate
 them — each has a different definition, a different evidence source, and a
 different failure mode.
 
-| Regime | Question | Field it belongs to | Already present? |
-|--------|----------|--------------------|------------------|
-| **R1 — Data integrity** | Is the data accurate, complete, consistent, valid, uncorrupted across its lifecycle? | data engineering | **Yes** — all of L1/L2/L3 |
-| **R2 — Provenance & rights** | Did we come by this lawfully? Known source, license/consent present, not private/leaked? | data governance & ethics | **Seed only** — L1's `source` check |
-| **R3 — Attribution & originality** | Is this original, expanded from prior work, or a reference to widely-published material — and is it acknowledged? | attribution / similarity analysis | **No** |
+| Regime | Question | Field it belongs to | Implemented in |
+|--------|----------|--------------------|----------------|
+| **R1 — Data integrity** | Is the data accurate, complete, consistent, valid, uncorrupted across its lifecycle? | data engineering | **L1/L2/L3** |
+| **R2 — Provenance & rights** | Did we come by this lawfully? Known source, license/consent present, not private/leaked? | data governance & ethics | **P1 + spine + D1** (p1_provenance, provenance_store, rights) |
+| **R3 — Attribution & originality** | Is this original, expanded from prior work, or a reference to widely-published material — and is it acknowledged? | attribution / similarity analysis | **P2 + P3** (p2_originality, p3_rights_audit) |
 
 The single most important sentence in this document:
 

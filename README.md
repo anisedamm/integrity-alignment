@@ -15,19 +15,73 @@ adds a third layer that refuses to trust the verdict on faith.
 The headline output is deliberately **not** "% green". It is L3's proxy-to-target
 gap: the live answer to *"does pass/fail still mean what we think it means?"*
 
+## Provenance, rights & attribution (the P-layers)
+
+The L-layers ask *is the data correct?* A parallel set of layers asks the
+adjacent questions — *did we come by it rightfully, and do we attribute it
+honestly?* — kept deliberately separate from integrity, and never a brake on the
+development of new knowledge.
+
+| Layer | Question it answers | Output | Blocks? |
+|-------|--------------------|--------|---------|
+| **P1 Provenance gate** | May we use this at all? (trusted source, license, live consent/authorization, authentic origin, in-jurisdiction) | `PASS` / `BLOCKED` / `UNVERIFIABLE` | yes |
+| **P2 Originality** | Original, reference, or expanded — and is the overlap *acknowledged*? | a description + advisory hint | no |
+| **P3 Rights audit** | Does "admitted" still mean we hold the rights? *(out-of-band)* | proxy-to-rights drift (lower-bound) | no |
+
+Supporting machinery:
+
+- **The spine** — a persistent provenance store keyed by `record_id`, plus
+  `resweep`, which re-gates already-admitted records when trust changes: a
+  revoked source or withdrawn consent propagates and **taints derivatives along
+  their lineage**. Gating is not a one-shot.
+- **Quarantine** — non-admitted records are neither dropped nor passed; they
+  wait for human adjudication (backfill → re-gate / purge / escalate).
+- **Information expansion** — `derive_provenance` lets new theories and
+  frameworks build on cleared, attributed inputs; the result inherits its
+  inputs' protection most-restrictive-wins (access, consent, authorization,
+  license, jurisdiction) and earns its own. Integrity is a floor under
+  knowledge, not a ceiling — see [`docs/information-expansion.md`](docs/information-expansion.md).
+
+Three more design rules carry the originals into this half:
+
+4. **Absence of provenance is not innocence** — missing/unverifiable provenance
+   is quarantined, never a silent pass.
+5. **Describe, never adjudicate** — P2 emits a similarity score, never a verdict
+   of plagiarism; the human decides.
+6. **You cannot strip protection by deriving** — obligations travel to a
+   derivative; you may only *add* knowledge on top of cleared inputs.
+
+The per-batch path is `run_pipeline(..., provenance=, store=, quarantine=,
+use_jurisdiction=)`; the scheduled half is one call, `governance_sweep(store,
+events=...)` (resweep + reviews across all three registries + rights audit +
+adjudication backlog).
+
 ## Layout
 
 ```
 integrity_pipeline/
-  l1_integrity.py    # fast binary gates  (swap-in: pandera / great-expectations)
-  l2_observation.py  # describe, don't judge (swap-in: evidently / whylogs)
-  l3_alignment.py    # proxy registry audit  (anti-Goodhart back-test)
-  objective.py       # compute the real metric a proxy stands for (verify, not stipulate)
-  governance.py      # enforce review_due: a lapsed review fails the build
-  pipeline.py        # compose L1 -> L2 -> L3
-proxy_registry.yaml  # every threshold declared as a proxy, with provenance
-                     # ...including L3's own audit thresholds (audit_config)
-tests/test_pipeline.py
+  # data integrity (R1)
+  l1_integrity.py     # fast binary gates  (swap-in: pandera / great-expectations)
+  l2_observation.py   # describe, don't judge (swap-in: evidently / whylogs)
+  l3_alignment.py     # proxy registry audit  (anti-Goodhart back-test)
+  objective.py        # compute the real metric a proxy stands for (verify, not stipulate)
+  # provenance, rights & attribution (R2/R3)
+  p1_provenance.py    # provenance gate: PASS / BLOCKED / UNVERIFIABLE (+ jurisdiction)
+  provenance_store.py # the spine: persistent store + re-gating sweep + lineage taint
+  rights.py           # D1 resolver: authorization/consent -> live status
+  p2_originality.py   # similarity / acknowledgement (describe, never judge)
+  p3_rights_audit.py  # rights-alignment audit (out-of-band, lower-bound)
+  quarantine.py       # hold + adjudicate non-admitted records
+  expansion.py        # derive new knowledge on cleared inputs (licenses.py lattice)
+  provenance_config.py# registered P2/P3 thresholds
+  # shared
+  governance.py       # enforce review_due across all three registries
+  pipeline.py         # per-batch: P1 -> L1 -> L2 -> L3
+  governance_sweep.py # out-of-band: resweep + reviews + rights audit
+proxy_registry.yaml        # L1 + L3 + P2/P3 thresholds, declared as proxies
+trusted_source_registry.yaml  # the allow-list P1 checks against
+rights_registry.yaml          # authorization/consent grants the D1 resolver reads
+tests/
 ```
 
 ## Quickstart

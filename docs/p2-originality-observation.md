@@ -1,9 +1,9 @@
 # P2 — Originality Observation (design spec)
 
-> Status: **specification, not implemented.** The R3 (attribution &
-> originality) analogue of L2, drilling down from
+> Status: **implemented** in `integrity_pipeline/p2_originality.py`. The R3
+> (attribution & originality) analogue of L2, drilling down from
 > [`information-integrity-spec.md`](information-integrity-spec.md) §4. Like L2,
-> P2 **describes, never judges, never blocks.** No code.
+> P2 **describes, never judges, never blocks.**
 
 ---
 

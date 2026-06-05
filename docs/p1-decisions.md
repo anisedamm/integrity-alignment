@@ -1,6 +1,6 @@
 # P1 — decision record
 
-> Status: **decisions, not implemented.** Resolves the open questions in
+> Status: **decisions, implemented** (p1_provenance.py / rights.py / quarantine.py). Resolves the open questions in
 > [`p1-provenance-gate.md`](p1-provenance-gate.md) §9. Each entry states a
 > decision, the reasoning, and any sub-question still genuinely open, so design
 > can proceed without re-litigating settled ground.
