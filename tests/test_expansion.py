@@ -153,6 +153,23 @@ def test_attribution_must_acknowledge_every_parent():
         )
 
 
+def test_derivation_inherits_strictest_license():
+    derived = derive_provenance(
+        [public_parent("p1", license="CC-BY-4.0")], registry=REGISTRY, record_id="d",
+        source_id="internal-derived", integrity_digest="sha256:x", attribution=["p1"],
+    )
+    assert derived["license"] == "CC-BY-4.0"
+
+
+def test_derivation_cannot_relicense_more_permissively():
+    with pytest.raises(ValueError, match="more permissive"):
+        derive_provenance(
+            [public_parent("p1")], registry=REGISTRY, record_id="d",  # parent is proprietary
+            source_id="internal-derived", integrity_digest="sha256:x",
+            attribution=["p1"], license="CC-BY-4.0",
+        )
+
+
 def test_revoking_a_parent_taints_the_derivative_end_to_end():
     store = ProvenanceStore()
     p1 = public_parent("p1")

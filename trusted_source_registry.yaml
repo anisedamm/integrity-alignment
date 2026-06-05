@@ -23,9 +23,10 @@ sources:
     name: Internal ingestion A
     access_class: public
     permitted_methods: [internal, licensed_api]
-    permitted_licenses: [proprietary, CC-BY-4.0]
+    permitted_licenses: [proprietary, CC-BY-4.0, CC-BY-SA-4.0]
     requires_consent: false
     authenticity_scheme: none
+    jurisdictions: [US, EU]   # rights cover these regions; a PASS is scoped to them
     status: active
     set_by: anise.damm
     set_on: "2026-05-01"
@@ -47,7 +48,7 @@ sources:
     name: Internal derivation output (new knowledge built on cleared inputs)
     access_class: public
     permitted_methods: [internal]
-    permitted_licenses: [proprietary, CC-BY-4.0]
+    permitted_licenses: [proprietary, CC-BY-4.0, CC-BY-SA-4.0]
     requires_consent: false
     authenticity_scheme: hmac-sha256
     key: derived-secret   # demo shared secret; a real deployment uses managed keys

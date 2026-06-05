@@ -25,11 +25,32 @@ from .p1_provenance import (
     hmac_signature,
     _absent,
 )
+from .licenses import compose_license
 from .provenance_store import StoredRecord
 
 # Strictness order for most-restrictive-wins composition.
 _ACCESS_ORDER = {"public": 0, "restricted": 1, "private": 2}
 _NON_PUBLIC = {"restricted", "private"}
+
+
+def _intersect_jurisdictions(juris_lists) -> list[str]:
+    """Jurisdictions a derivative is cleared for: where *all* parents are cleared.
+
+    "*" means global/universal. The intersection is most-restrictive-wins for
+    jurisdiction - a derivative cannot be usable somewhere none of its inputs are.
+    """
+    result: set[str] | None = None
+    for j in juris_lists:
+        s = set(j or ["*"])
+        if result is None:
+            result = s
+        elif "*" in result:
+            result = s
+        elif "*" not in s:
+            result = result & s
+    if result is None:
+        return ["*"]  # no parents -> global (an original work)
+    return ["*"] if result == {"*"} else sorted(result)
 
 
 def _cleared_block(parent, registry) -> dict:
@@ -102,11 +123,19 @@ def derive_provenance(
     if access in _NON_PUBLIC and _absent(authorization_ref):
         raise ValueError(f"a {access} derivative requires authorization_ref")
 
-    # License inherits when not explicitly set (shared parent license, else
-    # proprietary as the conservative default; a full license lattice is future).
-    if license is None:
-        parent_licenses = {pb.get("license") for pb in parent_blocks if pb.get("license")}
-        license = parent_licenses.pop() if len(parent_licenses) == 1 else "proprietary"
+    # License inherits via the lattice: the derivative may not be more permissive
+    # than its strictest parent, and a share-alike parent forces its license.
+    license = compose_license([pb.get("license") for pb in parent_blocks], requested=license)
+
+    # Jurisdiction inherits as the intersection: cleared only where all parents
+    # are. Each parent's scope is its block's jurisdiction, else its source's.
+    parent_juris = [
+        pb.get("jurisdiction") or (registry.get(pb.get("source_id")) or {}).get("jurisdictions") or ["*"]
+        for pb in parent_blocks
+    ]
+    jurisdiction = _intersect_jurisdictions(parent_juris)
+    if not jurisdiction:
+        raise ValueError("parents share no common jurisdiction; the derivative would be usable nowhere")
 
     block = {
         "record_id": record_id,
@@ -120,6 +149,7 @@ def derive_provenance(
         "integrity_digest": integrity_digest,
         "derived_from": parent_ids,
         "attribution": attribution,
+        "jurisdiction": jurisdiction,
         "provenance_signature": "",
     }
 

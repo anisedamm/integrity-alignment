@@ -51,17 +51,20 @@ acknowledgment of them, it mints a provenance block for the **new** work that
 - refuses **un-cleared parents** — a parent must be admitted (a stored record
   that ever passed, or a block that gates PASS now); you cannot build on blocked
   or un-gated inputs, and
-- inherits its inputs' protection **most-restrictive-wins**: the strictest
-  access class, and the **consent and authorization obligations** any parent
-  carried travel to the derivative — see §4.
+- inherits its inputs' protection **most-restrictive-wins** across every axis:
+  the strictest access class; the **consent and authorization obligations** any
+  parent carried; a **license** no more permissive than its strictest parent
+  (and a share-alike parent forces its license); and a **jurisdiction** scope
+  that is the *intersection* of its parents' — cleared only where all of them
+  are — see §4.
 
 The result passes P1 like any rightfully-sourced record. The theory you develop
 is admitted, and the moment it is, it is itself integrity-protected.
 
-> *Enforced today:* parent clearance, attribution-covers-parents, strictest
-> access class, and consent/authorization inheritance. *Tracked as future
-> depth:* a full license lattice (today the derivative inherits a shared parent
-> license or defaults conservatively) and a `jurisdiction` field.
+> *Enforced today:* parent clearance, attribution-covers-parents, and
+> most-restrictive-wins on access class, consent/authorization, license (via a
+> small license lattice), and jurisdiction (intersection). A derivative whose
+> parents share no jurisdiction is refused as usable nowhere.
 
 ## 4. Most-restrictive-wins is not a brake — it is what *lets* you build
 
@@ -77,9 +80,11 @@ the rights status, not a veto on the work.
 This is also the anti-laundering rule from P1's D4, seen from the constructive
 side: you cannot *strip* protection by deriving, but you are entirely free to
 *add* knowledge on top of it. Concretely, the obligations travel — a derivative
-of consent-bound data must itself carry consent, and a derivative that inherits
-a non-public access class must carry authorization — so deriving cannot be used
-to wash an obligation away, only to build something new that keeps it.
+of consent-bound data must itself carry consent; one that inherits a non-public
+access class must carry authorization; its license may not be more permissive
+than its strictest input (and a share-alike input forces its license); and its
+jurisdiction scope shrinks to where *all* inputs are cleared. Deriving cannot be
+used to wash any of these away, only to build something new that keeps them.
 
 ## 5. Originality (P2) distinguishes, it does not forbid
 

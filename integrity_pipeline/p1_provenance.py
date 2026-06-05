@@ -120,6 +120,7 @@ class ProvenanceResult:
     record_id: str | None
     verdict: Verdict
     reasons: list[str] = field(default_factory=list)
+    jurisdictions: list[str] | None = None  # where this record is cleared (None = not evaluated)
 
     @property
     def passed(self) -> bool:
@@ -219,6 +220,7 @@ def gate_provenance(
     registry: dict[str, dict],
     verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
     resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
+    use_jurisdiction: str | None = None,
 ) -> ProvenanceResult:
     """Gate one provenance block against the trusted-source registry.
 
@@ -227,6 +229,11 @@ def gate_provenance(
     record. `resolve_ref` turns a present authorization/consent reference into a
     status (active/revoked/expired/unknown); the default treats any present ref
     as active (presence-only) - inject a real resolver to detect stale grants.
+
+    A record is cleared only for the jurisdictions its rights cover (the block's
+    `jurisdiction`, else the source's `jurisdictions`, else ["*"] = global). The
+    result carries those, so a PASS is scoped rather than a dishonest global
+    green; passing `use_jurisdiction` blocks use outside that scope.
     """
     # 0. The block must be a mapping at all.
     if not isinstance(block, dict):
@@ -266,12 +273,18 @@ def gate_provenance(
     if src is None:
         return ProvenanceResult(record_id, Verdict.BLOCKED, [f"unknown source: {block['source_id']!r}"])
 
+    # The jurisdictions this record is cleared for (block overrides source).
+    cleared = list(block.get("jurisdiction") or src.get("jurisdictions") or ["*"])
+
     # Collect disqualifying (BLOCKED) and unanswerable (UNVERIFIABLE) reasons.
     blocked: list[str] = []
     unverifiable: list[str] = []
 
     if src.get("status") != "active":
         blocked.append(f"source not active (status={src.get('status')!r})")
+
+    if use_jurisdiction is not None and "*" not in cleared and use_jurisdiction not in cleared:
+        blocked.append(f"not cleared for use in jurisdiction {use_jurisdiction!r} (cleared: {cleared})")
 
     if src.get("access_class") != access:
         blocked.append(f"access_class claim {access!r} != registry {src.get('access_class')!r}")
@@ -310,10 +323,10 @@ def gate_provenance(
 
     # BLOCKED (affirmatively disallowed) outranks UNVERIFIABLE (unanswerable).
     if blocked:
-        return ProvenanceResult(record_id, Verdict.BLOCKED, blocked + unverifiable)
+        return ProvenanceResult(record_id, Verdict.BLOCKED, blocked + unverifiable, cleared)
     if unverifiable:
-        return ProvenanceResult(record_id, Verdict.UNVERIFIABLE, unverifiable)
-    return ProvenanceResult(record_id, Verdict.PASS, [])
+        return ProvenanceResult(record_id, Verdict.UNVERIFIABLE, unverifiable, cleared)
+    return ProvenanceResult(record_id, Verdict.PASS, [], cleared)
 
 
 @dataclass
