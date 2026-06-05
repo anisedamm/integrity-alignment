@@ -26,6 +26,12 @@ from .p1_provenance import (
 )
 from .rights import load_rights_registry, make_registry_resolver
 from .p2_originality import observe_originality, OriginalityObservation
+from .p3_rights_audit import (
+    audit_rights,
+    RightsEvent,
+    RightsAlarm,
+    RightsAuditReport,
+)
 from .provenance_store import (
     ProvenanceStore,
     StoredRecord,
@@ -69,6 +75,10 @@ __all__ = [
     "make_registry_resolver",
     "observe_originality",
     "OriginalityObservation",
+    "audit_rights",
+    "RightsEvent",
+    "RightsAlarm",
+    "RightsAuditReport",
     "ProvenanceStore",
     "StoredRecord",
     "resweep",
