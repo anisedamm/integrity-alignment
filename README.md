@@ -46,6 +46,29 @@ report = run_pipeline(
     history=outcomes_df,     # enables L3 alignment audit
 )
 print(report.headline)
+# PASSED L1, but 1 proxy(ies) never back-tested: ['dup_rate_lt_1pct']
+
+report.alignment.alarms      # proxies drifting from their objective
+report.alignment.unaudited   # proxies with too little history to judge (a blind spot)
+report.overdue_reviews       # thresholds past their review_due date
+```
+
+The headline never just says "green": once L1 passes it spells out drift,
+audit-coverage gaps, and lapsed reviews, so a clean run is clean for reasons
+you can see.
+
+To audit a proxy against a *computed* objective rather than a stipulated one,
+build the history from ground truth (recall here) - the target is read from the
+registry, declared once:
+
+```python
+from integrity_pipeline import build_alignment_history, audit_alignment
+
+history = build_alignment_history(
+    [(batch_df, proxy_passed), ...],   # one pair per past run
+    proxy_id="null_rate_lt_2pct",      # target_value comes from the registry
+)
+result = audit_alignment("proxy_registry.yaml", history)
 ```
 
 ## The three design rules

@@ -12,33 +12,40 @@ proxy-to-target gap from L3: the live answer to "does pass/fail still mean
 what we think it means?"
 """
 
-from .l1_integrity import gate, IntegrityResult
+from .l1_integrity import gate, IntegrityResult, PROXY_THRESHOLDS
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
+    audit_alignment,
     AlignmentAlarm,
     AuditConfig,
+    AuditResult,
     load_registry,
     read_registry_file,
 )
-from .objective import recall_at_threshold, build_alignment_history
-from .governance import reviews_overdue, OverdueReview
+from .objective import recall_at_threshold, build_alignment_history, registry_target
+from .governance import reviews_overdue, OverdueReview, registry_l1_mismatches
 from .pipeline import run_pipeline, PipelineReport
 
 __all__ = [
     "gate",
     "IntegrityResult",
+    "PROXY_THRESHOLDS",
     "observe",
     "Observation",
     "audit_proxies",
+    "audit_alignment",
     "AlignmentAlarm",
     "AuditConfig",
+    "AuditResult",
     "load_registry",
     "read_registry_file",
     "recall_at_threshold",
     "build_alignment_history",
+    "registry_target",
     "reviews_overdue",
     "OverdueReview",
+    "registry_l1_mismatches",
     "run_pipeline",
     "PipelineReport",
 ]

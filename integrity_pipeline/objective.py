@@ -16,10 +16,27 @@ is unchanged.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Iterable
 
 import numpy as np
 import pandas as pd
+
+from .l3_alignment import read_registry_file
+
+
+def registry_target(registry_path: str | Path, proxy_id: str) -> float:
+    """The objective's pass line for a proxy, read from the registry.
+
+    One source of truth: the target is declared once in proxy_registry.yaml and
+    read here, instead of being retyped at every call site.
+    """
+    for proxy in read_registry_file(registry_path).get("proxies", []):
+        if proxy["id"] == proxy_id:
+            if "target_value" not in proxy:
+                raise KeyError(f"proxy '{proxy_id}' has no target_value in registry")
+            return float(proxy["target_value"])
+    raise KeyError(f"proxy '{proxy_id}' not found in registry")
 
 
 def recall_at_threshold(
@@ -49,8 +66,9 @@ def recall_at_threshold(
 def build_alignment_history(
     batches: Iterable[tuple[pd.DataFrame, bool]],
     proxy_id: str,
-    target_value: float,
+    target_value: float | None = None,
     *,
+    registry_path: str | Path = "proxy_registry.yaml",
     decision_threshold: float = 0.5,
     label_col: str = "label",
     score_col: str = "score",
@@ -62,9 +80,13 @@ def build_alignment_history(
     batch's own labels and scores, so the proxy-to-target audit runs on a
     measured value rather than a stipulated one.
 
-    `target_value` is the objective's pass line (e.g. 0.85), which the registry
-    records in plain language under each proxy's `true_objective`.
+    `target_value` is the objective's pass line; when omitted it is read from
+    the registry (`registry_target`), so the target is declared once there
+    rather than retyped here.
     """
+    if target_value is None:
+        target_value = registry_target(registry_path, proxy_id)
+
     rows = []
     for batch, proxy_passed in batches:
         realised = recall_at_threshold(

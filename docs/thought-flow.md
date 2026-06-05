@@ -84,6 +84,36 @@ follows the same principle that produced the layers in the first place.
   no one questions but everyone trusts. `governance.reviews_overdue` turns the
   date into a gate: the suite (and CI) goes red the day a review expires.
 
+## 7. Wiring the lessons into the run, and three more silent gaps
+
+§6's fixes existed but sat off to the side; making them load-bearing exposed
+more of the same failure - declarations nothing acts on.
+
+- **The capabilities were orphaned.** `run_pipeline` ignored governance and the
+  computed objective, so the headline could read "tracking their objectives"
+  while a review had lapsed. The orchestrator now folds overdue reviews and
+  audit coverage into the headline: a clean run is clean *for reasons you can
+  see*, never by omission.
+- **"No signal" was being read as "good".** L3 silently skipped any proxy with
+  too little history. A proxy nobody has back-tested is a blind spot, not a
+  pass, so audits now report `unaudited` proxies as a distinct coverage gap -
+  the healthy-path test, which had only ever exercised one of three proxies,
+  had to be widened the moment this was surfaced.
+- **The registry could lie about the code.** Nothing checked that a proxy's
+  recorded threshold still matched the value L1 enforces, or that every gate was
+  registered. `registry_l1_mismatches` makes that drift a build failure - the
+  registry is now answerable to the code it claims to mirror.
+- **The objective was prose, and direction-blind.** The target lived only in a
+  sentence (`recall >= 0.85`) and the audit assumed higher-is-better, which
+  silently inverts a lower-is-better objective like calibration error. Targets
+  are now a structured `target_value` + `target_direction`, declared once and
+  read everywhere, and the alignment signal measures agreement between *passing*
+  and *meeting the objective* - correct in both directions.
+
+The pattern repeats at every level: a declaration is not an action. Each layer,
+and now each fix, turns a thing that was merely *stated* into a thing that is
+*checked*.
+
 ## The through-line
 
 > A check is a proxy. A threshold is an authored approximation of "true",

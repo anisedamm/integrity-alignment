@@ -34,6 +34,17 @@ VALID_LABELS = {"pos", "neg"}
 NULL_RATE_MAX = 0.02
 DUP_RATE_MAX = 0.01
 
+# The calibrated thresholds that MUST be mirrored in proxy_registry.yaml, keyed
+# by the proxy id that mirrors them. Structural checks (columns present, dtypes,
+# labels, provenance, user_id uniqueness) are validity gates, not calibrated
+# proxies, so they are intentionally absent. governance.registry_l1_mismatches
+# uses this to catch the registry and the code drifting apart.
+PROXY_THRESHOLDS: dict[str, object] = {
+    "null_rate_lt_2pct": NULL_RATE_MAX,
+    "dup_rate_lt_1pct": DUP_RATE_MAX,
+    "score_in_range": [0.0, 1.0],
+}
+
 
 @dataclass
 class IntegrityResult:

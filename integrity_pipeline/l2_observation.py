@@ -22,6 +22,11 @@ import pandas as pd
 # where, not pass/fail.
 PSI_DRIFT_THRESHOLD = 0.2
 
+# Identifier/key columns are numeric but carry no distribution to monitor - a
+# row's position in the keyspace is not a feature, so "drift" on it is noise.
+# Excluded from PSI by default; override by passing `feature_cols` explicitly.
+NON_FEATURE_COLUMNS = {"user_id"}
+
 
 @dataclass
 class Observation:
@@ -80,13 +85,34 @@ def _profile_column(series: pd.Series) -> dict:
     return desc
 
 
-def observe(reference_df: pd.DataFrame, current_df: pd.DataFrame) -> Observation:
-    """Describe `current_df` against `reference_df`. Emits, never gates."""
-    numeric_cols = [
-        c
-        for c in current_df.columns
-        if c in reference_df.columns and pd.api.types.is_numeric_dtype(current_df[c])
-    ]
+def observe(
+    reference_df: pd.DataFrame,
+    current_df: pd.DataFrame,
+    feature_cols: list[str] | None = None,
+) -> Observation:
+    """Describe `current_df` against `reference_df`. Emits, never gates.
+
+    Drift (PSI) is computed over numeric *features*. When `feature_cols` is
+    given it is the explicit allow-list; otherwise every shared numeric column
+    is used except identifier/key columns (`NON_FEATURE_COLUMNS`), whose "drift"
+    would be meaningless. The full per-column profile still covers every column.
+    """
+    if feature_cols is None:
+        numeric_cols = [
+            c
+            for c in current_df.columns
+            if c in reference_df.columns
+            and c not in NON_FEATURE_COLUMNS
+            and pd.api.types.is_numeric_dtype(current_df[c])
+        ]
+    else:
+        numeric_cols = [
+            c
+            for c in feature_cols
+            if c in current_df.columns
+            and c in reference_df.columns
+            and pd.api.types.is_numeric_dtype(current_df[c])
+        ]
 
     psi_by_column = {
         col: _psi(reference_df[col], current_df[col]) for col in numeric_cols

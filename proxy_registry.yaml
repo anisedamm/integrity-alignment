@@ -9,6 +9,8 @@
 #   check_ref          the L1 check this proxy corresponds to
 #   stands_for         plain-language statement of what passing is meant to imply
 #   true_objective     the real, measurable goal the proxy substitutes for
+#   target_value       the objective's pass line, as a number L3 can audit against
+#   target_direction   ">=" if higher is better, "<=" if lower is better
 #   threshold          the authored line (the livable approximation of "true")
 #   calibrated_against why the line sits here - what capability it was tuned to
 #   set_by / set_on    provenance: who drew the line and when
@@ -19,6 +21,8 @@ proxies:
     check_ref: "L1::null_rate<2%"
     stands_for: "the model receives sufficiently complete features"
     true_objective: "downstream prediction recall >= 0.85"
+    target_value: 0.85
+    target_direction: ">="
     threshold: 0.02
     calibrated_against: "prod capability 2025-Q4; 100% completeness infeasible"
     set_by: "anise.damm"
@@ -29,6 +33,8 @@ proxies:
     check_ref: "L1::score in [0,1]"
     stands_for: "scores are valid probabilities"
     true_objective: "calibration error (ECE) <= 0.05"
+    target_value: 0.05
+    target_direction: "<="
     threshold: [0.0, 1.0]
     calibrated_against: "model output spec"
     set_by: "anise.damm"
@@ -39,6 +45,8 @@ proxies:
     check_ref: "L1::dup_rate<1%"
     stands_for: "training signal is not inflated by repeated rows"
     true_objective: "effective sample size >= 0.95 * nominal"
+    target_value: 0.95
+    target_direction: ">="
     threshold: 0.01
     calibrated_against: "ingestion dedup capability 2025-Q4"
     set_by: "anise.damm"

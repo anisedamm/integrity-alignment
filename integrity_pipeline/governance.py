@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from .l1_integrity import PROXY_THRESHOLDS
 from .l3_alignment import read_registry_file
 
 
@@ -75,3 +76,37 @@ def reviews_overdue(
             )
 
     return overdue
+
+
+def registry_l1_mismatches(registry_path: str | Path) -> list[str]:
+    """Check the registry and the L1 code have not drifted apart.
+
+    A proxy registry is only worth its weight if it actually mirrors the gates
+    it claims to. This catches the three silent failures: an L1 threshold with
+    no registered proxy, a registered proxy with no L1 threshold, and a proxy
+    whose recorded `threshold` no longer matches the value the code enforces.
+    Returns a list of human-readable mismatches - empty means they agree.
+    """
+    proxies = {
+        p["id"]: p for p in read_registry_file(registry_path).get("proxies", [])
+    }
+    expected = set(PROXY_THRESHOLDS)
+    registered = set(proxies)
+    problems: list[str] = []
+
+    for missing in sorted(expected - registered):
+        problems.append(f"L1 threshold '{missing}' is not registered as a proxy")
+    for extra in sorted(registered - expected):
+        problems.append(f"proxy '{extra}' has no matching L1 threshold")
+
+    for pid in sorted(expected & registered):
+        want = PROXY_THRESHOLDS[pid]
+        got = proxies[pid].get("threshold")
+        # Normalise list/tuple so [0.0, 1.0] and (0.0, 1.0) compare equal.
+        if list(got) == list(want) if isinstance(want, (list, tuple)) else got == want:
+            continue
+        problems.append(
+            f"proxy '{pid}' threshold {got!r} does not match L1 value {want!r}"
+        )
+
+    return problems

@@ -17,10 +17,14 @@ from integrity_pipeline import (
     AuditConfig,
     recall_at_threshold,
     build_alignment_history,
+    registry_target,
     reviews_overdue,
+    registry_l1_mismatches,
+    load_registry,
 )
 
 REGISTRY = Path(__file__).resolve().parents[1] / "proxy_registry.yaml"
+PROXY_IDS = ["null_rate_lt_2pct", "score_in_range", "dup_rate_lt_1pct"]
 
 
 def make_batch(n: int = 1000, seed: int = 0) -> pd.DataFrame:
@@ -85,9 +89,25 @@ def test_l2_detects_drift_location():
     assert "score" in obs.drifted_columns
 
 
+def test_l2_ignores_identifier_columns():
+    # user_id is numeric but is a key: drift on it is meaningless, so it is not
+    # monitored, while real features still are.
+    obs = observe(make_batch(seed=1), make_batch(seed=1))
+    assert "user_id" not in obs.psi_by_column
+    assert "score" in obs.psi_by_column
+    assert "user_id" in obs.profile  # still described, just not drift-checked
+
+
+def test_l2_feature_cols_allowlist_overrides_default():
+    obs = observe(make_batch(seed=1), make_batch(seed=1), feature_cols=["user_id"])
+    assert "user_id" in obs.psi_by_column  # explicit allow-list wins
+    assert "score" not in obs.psi_by_column
+
+
 # --- L3 Alignment ---------------------------------------------------------
 
 def _history(proxy_id: str, n: int, aligned: bool) -> pd.DataFrame:
+    """History for a higher-is-better proxy (recall-like, target 0.85)."""
     rng = np.random.default_rng(42)
     passed = rng.integers(0, 2, n).astype(bool)
     if aligned:
@@ -107,6 +127,43 @@ def _history(proxy_id: str, n: int, aligned: bool) -> pd.DataFrame:
     )
 
 
+def _proxy_meta(proxy_id: str) -> tuple[float, str]:
+    proxy = next(p for p in load_registry(REGISTRY) if p["id"] == proxy_id)
+    return float(proxy["target_value"]), proxy.get("target_direction", ">=")
+
+
+def _aligned_history(proxy_id: str, n: int = 60, aligned: bool = True, seed: int = 0):
+    """History honouring a proxy's own target and direction from the registry."""
+    target, direction = _proxy_meta(proxy_id)
+    rng = np.random.default_rng(seed)
+    passed = rng.integers(0, 2, n).astype(bool)
+    if direction == "<=":  # lower is better
+        good, bad = target - 0.03, target + 0.10
+    else:  # higher is better
+        good, bad = target + 0.05, target - 0.10
+    if aligned:
+        true_metric = np.where(passed, good, bad) + rng.normal(0, 0.005, n)
+    else:  # green regardless, objective missed (Goodhart)
+        passed[:] = True
+        true_metric = np.full(n, bad) + rng.normal(0, 0.005, n)
+    return pd.DataFrame(
+        {
+            "proxy_id": proxy_id,
+            "proxy_passed": passed,
+            "true_metric": true_metric,
+            "target_value": target,
+        }
+    )
+
+
+def _full_history(aligned: bool = True, n: int = 60) -> pd.DataFrame:
+    """Aligned history for *every* registered proxy (full audit coverage)."""
+    return pd.concat(
+        [_aligned_history(p, n=n, aligned=aligned, seed=i) for i, p in enumerate(PROXY_IDS)],
+        ignore_index=True,
+    )
+
+
 def test_l3_no_alarm_when_proxy_tracks_objective():
     hist = _history("null_rate_lt_2pct", n=100, aligned=True)
     assert audit_proxies(REGISTRY, hist) == []
@@ -120,38 +177,28 @@ def test_l3_alarms_on_goodhart_drift():
     assert "drifting" in alarms[0].verdict
 
 
-# --- Orchestration --------------------------------------------------------
-
-def test_pipeline_blocks_at_l1_and_skips_rest():
-    bad = make_batch()
-    bad.loc[0, "score"] = 2.0
-    report = run_pipeline(bad, reference=make_batch(), registry_path=REGISTRY)
-    assert not report.integrity.passed
-    assert report.observation is None  # short-circuited
-    assert "BLOCKED at L1" in report.headline
-
-
-def test_pipeline_full_run_healthy():
-    ref = make_batch(seed=1)
-    cur = make_batch(seed=2)
-    hist = _history("null_rate_lt_2pct", n=100, aligned=True)
-    report = run_pipeline(cur, reference=ref, history=hist, registry_path=REGISTRY)
-    assert report.integrity.passed
-    assert report.observation is not None
-    assert report.alignment_alarms == []
-    assert "tracking their objectives" in report.headline
+def test_l3_respects_lower_is_better_direction():
+    # score_in_range stands for ECE <= 0.05: a *low* metric is good. Aligned
+    # data (passing -> low error) must not alarm...
+    good = _aligned_history("score_in_range", aligned=True)
+    assert audit_proxies(REGISTRY, good) == []
+    # ...but if passing coincides with HIGH error, the proxy is misaligned.
+    # A direction-naive (>=) auditor would wrongly call this healthy.
+    bad = good.copy()
+    bad["true_metric"] = np.where(bad["proxy_passed"], 0.20, 0.0)
+    assert any(a.proxy_id == "score_in_range" for a in audit_proxies(REGISTRY, bad))
 
 
-def test_pipeline_headline_flags_proxy_drift():
-    ref = make_batch(seed=1)
-    cur = make_batch(seed=2)
-    hist = _history("null_rate_lt_2pct", n=100, aligned=False)
-    report = run_pipeline(cur, reference=ref, history=hist, registry_path=REGISTRY)
-    assert report.integrity.passed
-    assert "drifting" in report.headline
+def test_l3_surfaces_unaudited_proxies():
+    # History for one proxy only -> the other two are coverage blind spots.
+    from integrity_pipeline import audit_alignment
+
+    result = audit_alignment(REGISTRY, _aligned_history("null_rate_lt_2pct"))
+    assert result.audited == ["null_rate_lt_2pct"]
+    assert set(result.unaudited) == {"score_in_range", "dup_rate_lt_1pct"}
 
 
-# --- L3 audit config from the registry (#1: register the auditor's knobs) ---
+# --- L3 audit config from the registry (register the auditor's knobs) -------
 
 def test_audit_config_loaded_from_registry():
     cfg = AuditConfig.from_registry(REGISTRY)
@@ -181,7 +228,7 @@ def test_audit_uses_supplied_config_not_just_defaults():
     assert audit_proxies(REGISTRY, hist, config=permissive) == []
 
 
-# --- Computed true_metric (#2: verify alignment, don't stipulate it) --------
+# --- Computed true_metric (verify alignment, don't stipulate it) ------------
 
 def test_recall_at_threshold_is_computed_correctly():
     labels = ["pos", "pos", "neg", "neg"]
@@ -207,15 +254,22 @@ def _scored_batch(n: int, recall_high: bool, seed: int) -> pd.DataFrame:
     return pd.DataFrame({"label": label, "score": score})
 
 
+def test_registry_target_is_single_source():
+    # The target is declared once in the registry and read, never retyped.
+    assert registry_target(REGISTRY, "null_rate_lt_2pct") == 0.85
+    assert registry_target(REGISTRY, "score_in_range") == 0.05
+
+
 def test_l3_audits_a_computed_metric_aligned():
     # Proxy passing <-> high realised recall: a measured, aligned relationship.
     batches = [
         (_scored_batch(200, recall_high=(i % 2 == 0), seed=i), i % 2 == 0)
         for i in range(40)
     ]
-    hist = build_alignment_history(batches, "null_rate_lt_2pct", target_value=0.85)
-    # true_metric here is *computed* from labels+scores, not typed in.
+    hist = build_alignment_history(batches, "null_rate_lt_2pct", registry_path=REGISTRY)
+    # true_metric is *computed* from labels+scores; target comes from the registry.
     assert hist["true_metric"].nunique() > 1
+    assert hist["target_value"].iloc[0] == 0.85
     assert audit_proxies(REGISTRY, hist) == []
 
 
@@ -224,13 +278,33 @@ def test_l3_audits_a_computed_metric_goodhart():
     batches = [
         (_scored_batch(200, recall_high=False, seed=i), True) for i in range(40)
     ]
-    hist = build_alignment_history(batches, "null_rate_lt_2pct", target_value=0.85)
+    hist = build_alignment_history(batches, "null_rate_lt_2pct", registry_path=REGISTRY)
     alarms = audit_proxies(REGISTRY, hist)
     assert len(alarms) == 1
     assert alarms[0].proxy_id == "null_rate_lt_2pct"
 
 
-# --- review_due enforcement (#3: make provenance expire and be enforced) ----
+# --- Registry <-> code consistency ------------------------------------------
+
+def test_registry_matches_l1_thresholds():
+    # Every L1 calibrated threshold is registered, and every proxy maps back to
+    # one with a matching value - the registry and the code cannot silently drift.
+    assert registry_l1_mismatches(REGISTRY) == []
+
+
+def test_registry_mismatch_is_detected(tmp_path):
+    reg = tmp_path / "reg.yaml"
+    reg.write_text(
+        "proxies:\n"
+        "  - id: null_rate_lt_2pct\n"
+        "    threshold: 0.99\n"  # wrong value
+    )
+    problems = registry_l1_mismatches(reg)
+    assert any("null_rate_lt_2pct" in p for p in problems)
+    assert any("dup_rate_lt_1pct" in p for p in problems)  # missing entirely
+
+
+# --- review_due enforcement (make provenance expire and be enforced) --------
 
 def test_no_proxies_overdue_today():
     # Enforcement gate: this goes red the day any review_due lapses, forcing a
@@ -248,6 +322,69 @@ def test_reviews_overdue_detects_lapsed_thresholds():
     assert "null_rate_lt_2pct" in ids        # a proxy
     assert "min_correlation" in ids          # an audit_config knob
     assert all(o.days_overdue > 0 for o in overdue)
+
+
+# --- Orchestration ----------------------------------------------------------
+
+def test_pipeline_blocks_at_l1_and_skips_rest():
+    bad = make_batch()
+    bad.loc[0, "score"] = 2.0
+    report = run_pipeline(bad, reference=make_batch(), registry_path=REGISTRY)
+    assert not report.integrity.passed
+    assert report.observation is None  # short-circuited
+    assert "BLOCKED at L1" in report.headline
+
+
+def test_pipeline_full_run_healthy():
+    ref = make_batch(seed=1)
+    cur = make_batch(seed=2)
+    report = run_pipeline(
+        cur, reference=ref, history=_full_history(aligned=True), registry_path=REGISTRY
+    )
+    assert report.integrity.passed
+    assert report.observation is not None
+    assert report.alignment_alarms == []
+    assert report.alignment.unaudited == []  # every proxy was back-tested
+    assert report.overdue_reviews == []
+    assert "tracking their objectives" in report.headline
+
+
+def test_pipeline_headline_flags_proxy_drift():
+    hist = pd.concat(
+        [
+            _aligned_history("null_rate_lt_2pct", aligned=False, seed=0),
+            _aligned_history("score_in_range", aligned=True, seed=1),
+            _aligned_history("dup_rate_lt_1pct", aligned=True, seed=2),
+        ],
+        ignore_index=True,
+    )
+    report = run_pipeline(
+        make_batch(seed=2), reference=make_batch(seed=1), history=hist, registry_path=REGISTRY
+    )
+    assert report.integrity.passed
+    assert "drifting" in report.headline
+
+
+def test_pipeline_headline_flags_unaudited_proxies():
+    # Only one proxy has history -> the headline must not read as fully healthy.
+    report = run_pipeline(
+        make_batch(seed=2),
+        reference=make_batch(seed=1),
+        history=_aligned_history("null_rate_lt_2pct"),
+        registry_path=REGISTRY,
+    )
+    assert set(report.alignment.unaudited) == {"score_in_range", "dup_rate_lt_1pct"}
+    assert "never back-tested" in report.headline
+
+
+def test_pipeline_headline_flags_overdue_reviews():
+    # No history needed: review enforcement runs once L1 passes.
+    report = run_pipeline(
+        make_batch(), registry_path=REGISTRY, review_as_of=date(2027, 1, 1)
+    )
+    assert report.integrity.passed
+    assert report.overdue_reviews
+    assert "past review" in report.headline
 
 
 if __name__ == "__main__":

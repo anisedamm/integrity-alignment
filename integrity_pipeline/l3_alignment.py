@@ -12,7 +12,7 @@ against ground-truth outcomes as they arrive.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -85,47 +85,88 @@ def load_registry(path: str | Path) -> list[dict]:
     return read_registry_file(path).get("proxies", [])
 
 
-def audit_proxies(
+@dataclass
+class AuditResult:
+    """Outcome of an alignment audit over the whole registry.
+
+    Three states, not one: proxies that *alarmed* (drifting), proxies actually
+    *audited* (enough history to judge), and proxies left *unaudited* (too few
+    outcomes to say anything). The last is a coverage blind spot - "we have no
+    idea if this still tracks" is its own risk - so it is surfaced, not hidden.
+    """
+
+    alarms: list[AlignmentAlarm] = field(default_factory=list)
+    audited: list[str] = field(default_factory=list)
+    unaudited: list[str] = field(default_factory=list)
+
+
+def _meets_target(metric: pd.Series, target_value: float, direction: str) -> pd.Series:
+    """Boolean: did the realised metric clear the objective, honouring direction."""
+    if direction == "<=":
+        return metric <= target_value
+    return metric >= target_value
+
+
+def audit_alignment(
     registry_path: str | Path,
     history: pd.DataFrame,
     config: AuditConfig | None = None,
-) -> list[AlignmentAlarm]:
-    """Audit each registered proxy against ground-truth history.
+) -> AuditResult:
+    """Audit every registered proxy against ground-truth history.
 
     `history` columns:
         proxy_id     - which proxy this row scores
         proxy_passed - bool, did the proxy pass for that batch
         true_metric  - float, the realised value of the true objective
-        target_value - float, the objective's pass line
+        target_value - float, fallback pass line if the registry omits one
 
-    `config` supplies the auditor's own thresholds; when omitted they are read
-    from the registry's `audit_config` block (falling back to module defaults).
+    The objective's pass line and direction come from the registry
+    (`target_value` / `target_direction`), so the objective is declared once;
+    the history's `target_value` column is only a fallback. `config` supplies
+    the auditor's own thresholds (registry `audit_config`, else defaults).
+
+    The alignment signal is the agreement between *passing the proxy* and
+    *meeting the objective* - direction-aware, so a lower-is-better objective
+    (e.g. calibration error) is judged correctly rather than inverted.
     """
     registry = load_registry(registry_path)
     if config is None:
         config = AuditConfig.from_registry(registry_path)
-    alarms: list[AlignmentAlarm] = []
 
+    result = AuditResult()
     for proxy in registry:
-        rows = history[history["proxy_id"] == proxy["id"]]
+        pid = proxy["id"]
+        rows = history[history["proxy_id"] == pid]
         if len(rows) < config.min_history:
+            result.unaudited.append(pid)
             continue
+        result.audited.append(pid)
+
+        direction = proxy.get("target_direction", ">=")
+        if "target_value" in proxy:
+            meets = _meets_target(
+                rows["true_metric"], float(proxy["target_value"]), direction
+            )
+        else:  # fall back to a per-row target carried in the history
+            meets = rows["true_metric"] >= rows["target_value"]
 
         passed = rows["proxy_passed"].astype(float)
-        # Correlation is undefined if the proxy never varied; treat as 0.
-        if passed.nunique() < 2 or rows["true_metric"].nunique() < 2:
+        meets_f = meets.astype(float)
+        # Agreement between passing and meeting the objective. Undefined when
+        # either never varies (e.g. always-green) -> treat as 0 (no signal).
+        if passed.nunique() < 2 or meets_f.nunique() < 2:
             corr = 0.0
         else:
-            corr = float(np.corrcoef(passed, rows["true_metric"])[0, 1])
+            corr = float(np.corrcoef(passed, meets_f)[0, 1])
 
         green_rate = float(passed.mean())
-        target_rate = float((rows["true_metric"] >= rows["target_value"]).mean())
+        target_rate = float(meets_f.mean())
         gap = green_rate - target_rate
 
         if corr < config.min_correlation or gap > config.max_green_target_gap:
-            alarms.append(
+            result.alarms.append(
                 AlignmentAlarm(
-                    proxy_id=proxy["id"],
+                    proxy_id=pid,
                     stands_for=proxy["stands_for"],
                     proxy_target_corr=round(corr, 3),
                     green_but_missing_target_gap=round(gap, 3),
@@ -133,4 +174,13 @@ def audit_proxies(
                 )
             )
 
-    return alarms
+    return result
+
+
+def audit_proxies(
+    registry_path: str | Path,
+    history: pd.DataFrame,
+    config: AuditConfig | None = None,
+) -> list[AlignmentAlarm]:
+    """Back-compat wrapper: just the drift alarms from a full alignment audit."""
+    return audit_alignment(registry_path, history, config).alarms
