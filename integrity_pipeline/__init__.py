@@ -20,6 +20,7 @@ from .p1_provenance import (
     ProvenanceResult,
     BatchProvenanceReport,
     load_source_registry,
+    hmac_signature,
 )
 from .l2_observation import observe, Observation
 from .l3_alignment import (
@@ -50,6 +51,7 @@ __all__ = [
     "ProvenanceResult",
     "BatchProvenanceReport",
     "load_source_registry",
+    "hmac_signature",
     "observe",
     "Observation",
     "audit_proxies",

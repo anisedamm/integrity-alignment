@@ -5,31 +5,41 @@ we have no right to use). It answers one question per record - "may we use
 this?" - but with **three** outcomes, not two, because the whole point of
 provenance is that *missing provenance is not innocence*:
 
-  PASS          provenance present, source trusted & active, method permitted,
-                license/consent satisfied, origin authentic
+  PASS          provenance present and well-formed, source trusted & active,
+                method permitted, license/consent satisfied, origin authentic
   BLOCKED       affirmatively disallowed (untrusted/revoked source, disallowed
                 method, non-public source without authorization, missing
-                consent, authenticity failure, or an internally contradictory
-                block)
-  UNVERIFIABLE  required provenance is missing/malformed - the question cannot
-                be answered, so the record is quarantined, never passed
+                consent, authenticity failure, or an access-class claim that
+                contradicts the registry)
+  UNVERIFIABLE  required provenance is missing or malformed - the question
+                cannot be answered, so the record is quarantined, never passed
 
 Design notes (see docs/p1-provenance-gate.md):
   - `gate_provenance` is a **pure function of (block, registry)**. Re-running it
     after the registry changes (a source revoked, a review lapsed) re-gates
     records already admitted - this is the re-gating spine, not a one-shot.
-  - Authenticity binds the *origin claims*, not just the content: the
-    `provenance_signature` covers source_id/access_class/record_id + the content
-    digest, so a forged origin is detectable. Real signature/HMAC schemes plug
-    in via `verify_signature`; the default is a placeholder.
+  - Authenticity binds the *origin claims*, not just the content. The default
+    verifier computes an HMAC over (record_id, source_id, access_class,
+    authorization_ref, integrity_digest) under the source's key, so tampering
+    with the claimed origin OR the content invalidates the signature and a
+    forged origin is detected. Limitation: HMAC uses a shared secret held in the
+    registry - adequate for tamper-evidence/authenticity given key secrecy, but
+    a real deployment should prefer public-key signatures (non-repudiation) and
+    managed keys; inject your own `verify_signature` to do so.
   - Provenance attaches at source/batch granularity (rows inherit), but
     `record_id` is per-record so identity survives for later re-gating and for
     joining a rights event back to the record.
+  - Authorization/consent are currently checked for *presence* only; the D1
+    resolver call-out (active/revoked/expired/unknown) is future work - until
+    then a present-but-stale reference is not detected. This is a known gap.
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Callable
@@ -46,8 +56,8 @@ class Verdict(str, Enum):
     UNVERIFIABLE = "unverifiable"
 
 
-# Fields every provenance block must carry. Their absence cannot be evaluated,
-# so a missing one yields UNVERIFIABLE, never a silent pass.
+# Fields every provenance block must carry, as non-empty strings. Their absence
+# or malformation cannot be evaluated, so it yields UNVERIFIABLE, never a pass.
 REQUIRED_FIELDS = (
     "record_id",
     "source_id",
@@ -59,9 +69,48 @@ REQUIRED_FIELDS = (
     "provenance_signature",
 )
 
+# Fields the provenance signature binds: origin claims + identity + content.
+BOUND_FIELDS = (
+    "record_id",
+    "source_id",
+    "access_class",
+    "authorization_ref",
+    "integrity_digest",
+)
+
+# Registry entries must declare these, or the registry is malformed (fail loud
+# at load - the registry is the root of trust, not a place to default silently).
+REQUIRED_SOURCE_FIELDS = (
+    "id",
+    "access_class",
+    "permitted_methods",
+    "permitted_licenses",
+    "requires_consent",
+    "authenticity_scheme",
+    "status",
+)
+
 ACCESS_CLASSES = {"public", "restricted", "private"}
 NON_PUBLIC = {"restricted", "private"}
-_ABSENT = {None, "", "n/a"}
+# Strings that count as "no real value" for a reference/required field.
+_ABSENT_STRINGS = {"", "n/a", "na", "none", "null"}
+
+
+def _absent(value) -> bool:
+    """True when a value conveys no real content (None or a placeholder string)."""
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return value.strip().lower() in _ABSENT_STRINGS
+    return False  # any other present, non-placeholder value counts as present
+
+
+def _parse_iso(value: str) -> bool:
+    try:
+        datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return True
+    except ValueError:
+        return False
 
 
 @dataclass
@@ -77,62 +126,101 @@ class ProvenanceResult:
         return self.verdict is Verdict.PASS
 
 
-def default_verify_signature(block: dict, scheme: str | None) -> bool | None:
-    """Placeholder authenticity check over the signed provenance block.
+def hmac_signature(block: dict, key: str) -> str:
+    """The expected signature binding a block's origin claims under `key`."""
+    message = "|".join(str(block.get(f, "")) for f in BOUND_FIELDS)
+    digest = hmac.new(str(key).encode(), message.encode(), hashlib.sha256).hexdigest()
+    return f"hmac-sha256:{digest}"
 
-    Returns True (verified), False (failed), or None (no scheme -> unverified).
-    Real cryptographic schemes (signature/HMAC) replace this; it is injected so
-    the gate logic stays testable without keys. The convention used here: a
-    scheme of `none` means the source offers no authenticity (None); otherwise
-    the block's `provenance_signature` is treated as valid unless it is the
-    sentinel "INVALID".
+
+def default_verify_signature(block: dict, source_entry: dict) -> bool | None:
+    """Authenticity check over the signed provenance block.
+
+    Returns True (verified), False (failed/forged), or None (the source offers
+    no scheme -> unverified). Fail-closed: an unknown scheme, or an HMAC scheme
+    with no key, returns False rather than admitting an unverifiable origin.
+    Replace via the `verify_signature` parameter to use real signatures/keys.
     """
-    if scheme in (None, "", "none"):
+    scheme = str(source_entry.get("authenticity_scheme") or "").strip().lower()
+    if scheme in ("", "none"):
         return None
-    sig = block.get("provenance_signature")
-    return bool(sig) and sig != "INVALID"
+    if scheme == "hmac-sha256":
+        key = source_entry.get("key")
+        if not key:
+            return False
+        provided = str(block.get("provenance_signature", ""))
+        return hmac.compare_digest(provided, hmac_signature(block, key))
+    return False  # unknown scheme -> cannot verify -> fail closed
 
 
 def load_source_registry(path: str | Path) -> dict[str, dict]:
-    """Load the trusted-source registry into a {source_id: entry} map."""
+    """Load the trusted-source registry into a {source_id: entry} map.
+
+    Validates that every entry declares the required trust fields; a malformed
+    registry is a configuration error (the root of trust must not default to a
+    permissive value silently), so it raises rather than failing open.
+    """
     if yaml is None:
         raise RuntimeError("pyyaml is required to load the source registry")
     data = yaml.safe_load(Path(path).read_text()) or {}
-    return {s["id"]: s for s in data.get("sources", [])}
+    registry: dict[str, dict] = {}
+    for entry in data.get("sources", []):
+        missing = [f for f in REQUIRED_SOURCE_FIELDS if f not in entry]
+        if missing:
+            raise ValueError(
+                f"trusted-source entry {entry.get('id', '?')!r} missing fields: {missing}"
+            )
+        registry[entry["id"]] = entry
+    return registry
 
 
 def gate_provenance(
     block: dict,
     registry: dict[str, dict],
-    verify_signature: Callable[[dict, "str | None"], "bool | None"] = default_verify_signature,
+    verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
 ) -> ProvenanceResult:
     """Gate one provenance block against the trusted-source registry.
 
     Pure: the verdict depends only on the block and the registry passed in, so
     re-running after the registry changes re-gates the record.
     """
+    # 0. The block must be a mapping at all.
+    if not isinstance(block, dict):
+        return ProvenanceResult(None, Verdict.UNVERIFIABLE, ["provenance block is not a mapping"])
+
     record_id = block.get("record_id")
+    record_id = record_id if isinstance(record_id, str) else None
 
-    # 1. Completeness - unanswerable provenance is UNVERIFIABLE, not a pass.
-    missing = [f for f in REQUIRED_FIELDS if block.get(f) in _ABSENT]
-    if missing:
+    # 1. Completeness & well-formedness - unevaluable provenance is UNVERIFIABLE.
+    malformed: list[str] = []
+    for f in REQUIRED_FIELDS:
+        v = block.get(f)
+        if _absent(v):
+            malformed.append(f"{f} missing")
+        elif not isinstance(v, str):
+            malformed.append(f"{f} not a string")
+    if malformed:
+        return ProvenanceResult(record_id, Verdict.UNVERIFIABLE, [f"incomplete provenance: {malformed}"])
+
+    if block["access_class"] not in ACCESS_CLASSES:
         return ProvenanceResult(
-            record_id, Verdict.UNVERIFIABLE, [f"incomplete provenance: missing {missing}"]
+            record_id, Verdict.UNVERIFIABLE, [f"malformed access_class: {block['access_class']!r}"]
+        )
+    if ":" not in block["integrity_digest"]:
+        return ProvenanceResult(
+            record_id, Verdict.UNVERIFIABLE, ["malformed integrity_digest (expected scheme:hash)"]
+        )
+    if not _parse_iso(block["acquired_at"]):
+        return ProvenanceResult(
+            record_id, Verdict.UNVERIFIABLE, [f"malformed acquired_at: {block['acquired_at']!r}"]
         )
 
-    # 2. Malformed access_class is also unevaluable.
     access = block["access_class"]
-    if access not in ACCESS_CLASSES:
-        return ProvenanceResult(
-            record_id, Verdict.UNVERIFIABLE, [f"malformed access_class: {access!r}"]
-        )
 
-    # 3. Source must resolve - an unknown source is affirmatively disallowed.
+    # 2. Source must resolve - an unknown source is affirmatively disallowed.
     src = registry.get(block["source_id"])
     if src is None:
-        return ProvenanceResult(
-            record_id, Verdict.BLOCKED, [f"unknown source: {block['source_id']!r}"]
-        )
+        return ProvenanceResult(record_id, Verdict.BLOCKED, [f"unknown source: {block['source_id']!r}"])
 
     # From here, collect every disqualifying reason; any -> BLOCKED.
     reasons: list[str] = []
@@ -141,25 +229,23 @@ def gate_provenance(
         reasons.append(f"source not active (status={src.get('status')!r})")
 
     if src.get("access_class") != access:
-        reasons.append(
-            f"access_class claim {access!r} != registry {src.get('access_class')!r}"
-        )
+        reasons.append(f"access_class claim {access!r} != registry {src.get('access_class')!r}")
 
-    if access in NON_PUBLIC and block.get("authorization_ref") in _ABSENT:
+    if access in NON_PUBLIC and _absent(block.get("authorization_ref")):
         reasons.append(f"{access} source used without authorization_ref")
 
     if block["acquisition_method"] not in src.get("permitted_methods", []):
-        reasons.append(
-            f"acquisition_method {block['acquisition_method']!r} not permitted for source"
-        )
+        reasons.append(f"acquisition_method {block['acquisition_method']!r} not permitted for source")
 
-    if block["license"] == "none" or block["license"] not in src.get("permitted_licenses", []):
+    if str(block["license"]).strip().lower() == "none" or block["license"] not in src.get(
+        "permitted_licenses", []
+    ):
         reasons.append(f"license {block['license']!r} not permitted for source")
 
-    if src.get("requires_consent") and block.get("consent_ref") in _ABSENT:
+    if src.get("requires_consent") and _absent(block.get("consent_ref")):
         reasons.append("consent required but consent_ref absent")
 
-    verified = verify_signature(block, src.get("authenticity_scheme"))
+    verified = verify_signature(block, src)
     if verified is False:
         reasons.append("authenticity verification failed")
     elif verified is None and access in NON_PUBLIC:
@@ -194,7 +280,9 @@ class BatchProvenanceReport:
 
     @property
     def admits_all(self) -> bool:
-        return all(r.passed for r in self.results)
+        # An empty batch admits nothing; "admit all" of nothing is not a green
+        # light, so it is False - never a silent pass on no input.
+        return bool(self.results) and all(r.passed for r in self.results)
 
     @property
     def headline(self) -> str:
@@ -207,9 +295,24 @@ class BatchProvenanceReport:
 def gate_batch(
     blocks: list[dict],
     registry: dict[str, dict],
-    verify_signature: Callable[[dict, "str | None"], "bool | None"] = default_verify_signature,
+    verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
 ) -> BatchProvenanceReport:
-    """Gate a batch of provenance blocks; admits none silently."""
-    return BatchProvenanceReport(
-        [gate_provenance(b, registry, verify_signature) for b in blocks]
-    )
+    """Gate a batch of provenance blocks; admits none silently, isolates errors.
+
+    A malformed element cannot abort the batch: any unexpected error gating one
+    record is contained and recorded as UNVERIFIABLE for that record alone.
+    """
+    results: list[ProvenanceResult] = []
+    for b in blocks:
+        try:
+            results.append(gate_provenance(b, registry, verify_signature))
+        except Exception as exc:  # defensive: one bad record never sinks the batch
+            rid = b.get("record_id") if isinstance(b, dict) else None
+            results.append(
+                ProvenanceResult(
+                    rid if isinstance(rid, str) else None,
+                    Verdict.UNVERIFIABLE,
+                    [f"provenance could not be evaluated: {type(exc).__name__}"],
+                )
+            )
+    return BatchProvenanceReport(results)

@@ -37,7 +37,8 @@ sources:
     permitted_methods: [partner_feed]
     permitted_licenses: [proprietary]
     requires_consent: true
-    authenticity_scheme: ed25519
+    authenticity_scheme: hmac-sha256
+    key: test-secret-x   # demo shared secret; a real deployment uses managed keys
     status: active
     set_by: anise.damm
     set_on: "2026-05-01"
