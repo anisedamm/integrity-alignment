@@ -24,7 +24,26 @@ from integrity_pipeline import (
 )
 
 REGISTRY = Path(__file__).resolve().parents[1] / "proxy_registry.yaml"
+SOURCE_REGISTRY = Path(__file__).resolve().parents[1] / "trusted_source_registry.yaml"
 PROXY_IDS = ["null_rate_lt_2pct", "score_in_range", "dup_rate_lt_1pct"]
+
+
+def make_provenance(**overrides) -> dict:
+    """A clean batch-level provenance block for a public source (passes P1)."""
+    block = {
+        "record_id": "batch-001",
+        "source_id": "ingest-a",
+        "acquisition_method": "internal",
+        "access_class": "public",
+        "license": "proprietary",
+        "authorization_ref": "n/a",
+        "consent_ref": "n/a",
+        "acquired_at": "2026-06-01T00:00:00Z",
+        "integrity_digest": "sha256:abc",
+        "provenance_signature": "sig:ok",
+    }
+    block.update(overrides)
+    return block
 
 
 def make_batch(n: int = 1000, seed: int = 0) -> pd.DataFrame:
@@ -475,6 +494,56 @@ def test_pipeline_does_not_crash_when_registry_absent(tmp_path):
     assert report.integrity.passed
     assert report.overdue_reviews == []
     assert "tracking their objectives" in report.headline
+
+
+# --- P1 provenance gating, composed ahead of L1 -----------------------------
+
+def test_pipeline_admits_clean_provenance_then_runs_l1():
+    report = run_pipeline(
+        make_batch(seed=2),
+        reference=make_batch(seed=1),
+        provenance=make_provenance(),
+        source_registry_path=SOURCE_REGISTRY,
+        registry_path=REGISTRY,
+    )
+    assert report.provenance.admits_all
+    assert report.integrity is not None and report.integrity.passed
+    assert report.observation is not None
+    assert "PASSED P1+L1" in report.headline
+
+
+def test_pipeline_blocks_at_p1_before_l1():
+    report = run_pipeline(
+        make_batch(),
+        reference=make_batch(),
+        provenance=make_provenance(source_id="unknown-src"),
+        source_registry_path=SOURCE_REGISTRY,
+        registry_path=REGISTRY,
+    )
+    assert not report.provenance.admits_all
+    assert report.integrity is None  # short-circuited before L1
+    assert report.observation is None
+    assert "BLOCKED at P1" in report.headline
+
+
+def test_pipeline_fails_closed_when_source_registry_absent(tmp_path):
+    report = run_pipeline(
+        make_batch(),
+        provenance=make_provenance(),
+        source_registry_path=tmp_path / "nope.yaml",
+    )
+    assert not report.provenance.admits_all
+    assert report.provenance.unverifiable  # fail closed, never admitted
+    assert report.integrity is None
+    assert "BLOCKED at P1" in report.headline
+
+
+def test_pipeline_without_provenance_is_unchanged():
+    # No provenance -> P1 skipped, behaves exactly as before.
+    report = run_pipeline(make_batch(seed=2), reference=make_batch(seed=1), registry_path=REGISTRY)
+    assert report.provenance is None
+    assert report.provenance_admitted
+    assert report.integrity.passed
 
 
 if __name__ == "__main__":
