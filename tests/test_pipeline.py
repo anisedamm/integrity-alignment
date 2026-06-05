@@ -598,5 +598,24 @@ def test_end_to_end_ingest_store_resweep_audit():
     assert len(sweep.revoked) == 6
 
 
+def test_run_pipeline_enforces_use_jurisdiction():
+    import pandas as pd
+
+    batch = pd.DataFrame({"user_id": [1], "score": [0.5], "label": [1]})
+    # ingest-a is cleared for US/EU only.
+    blocked = run_pipeline(
+        batch, provenance=make_provenance(record_id="r"),
+        source_registry_path=SOURCE_REGISTRY, use_jurisdiction="JP",
+    )
+    assert not blocked.provenance.admits_all
+    assert "BLOCKED at P1" in blocked.headline
+
+    ok = run_pipeline(
+        batch, provenance=make_provenance(record_id="r2"),
+        source_registry_path=SOURCE_REGISTRY, use_jurisdiction="US",
+    )
+    assert ok.provenance.admits_all
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

@@ -24,6 +24,7 @@ from .p1_provenance import (
     gate_provenance,
     hmac_signature,
     _absent,
+    _cleared_jurisdictions,
 )
 from .licenses import compose_license
 from .provenance_store import StoredRecord
@@ -128,10 +129,9 @@ def derive_provenance(
     license = compose_license([pb.get("license") for pb in parent_blocks], requested=license)
 
     # Jurisdiction inherits as the intersection: cleared only where all parents
-    # are. Each parent's scope is its block's jurisdiction, else its source's.
+    # are. Each parent's scope is resolved exactly as the gate resolves it.
     parent_juris = [
-        pb.get("jurisdiction") or (registry.get(pb.get("source_id")) or {}).get("jurisdictions") or ["*"]
-        for pb in parent_blocks
+        _cleared_jurisdictions(pb, registry.get(pb.get("source_id")) or {}) for pb in parent_blocks
     ]
     jurisdiction = _intersect_jurisdictions(parent_juris)
     if not jurisdiction:

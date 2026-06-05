@@ -97,11 +97,17 @@ def _gate_provenance_stage(
     provenance: dict | list[dict],
     source_registry_path: str | Path,
     resolve_ref: Callable[[str], RefStatus],
+    use_jurisdiction: str | None = None,
 ) -> BatchProvenanceReport:
     """Run P1 over the batch's provenance block(s), failing closed."""
     blocks = provenance if isinstance(provenance, list) else [provenance]
     if Path(source_registry_path).exists():
-        return gate_batch(blocks, load_source_registry(source_registry_path), resolve_ref=resolve_ref)
+        return gate_batch(
+            blocks,
+            load_source_registry(source_registry_path),
+            resolve_ref=resolve_ref,
+            use_jurisdiction=use_jurisdiction,
+        )
     # No registry to verify against -> we cannot establish a right to use the
     # data, so it is UNVERIFIABLE, never admitted (fail closed, not open).
     return BatchProvenanceReport(
@@ -129,6 +135,7 @@ def run_pipeline(
     resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
     store: ProvenanceStore | None = None,
     quarantine: Quarantine | None = None,
+    use_jurisdiction: str | None = None,
 ) -> PipelineReport:
     """Run P1 then the three layers in order, then check registry governance.
 
@@ -146,7 +153,9 @@ def run_pipeline(
 
     # P1 - provenance, before anything else.
     if provenance is not None:
-        report.provenance = _gate_provenance_stage(provenance, source_registry_path, resolve_ref)
+        report.provenance = _gate_provenance_stage(
+            provenance, source_registry_path, resolve_ref, use_jurisdiction
+        )
         # Persist identity so the spine (re-gating sweep, P3) has something to
         # stand on - ingestion is no longer a one-shot that forgets the record.
         blocks = provenance if isinstance(provenance, list) else [provenance]

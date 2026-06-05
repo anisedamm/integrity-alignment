@@ -78,6 +78,38 @@ def test_derivation_inherits_source_scope_when_block_unspecified():
     assert derived["jurisdiction"] == ["EU", "US"]
 
 
+def test_string_jurisdiction_is_not_exploded_into_characters():
+    # Regression: jurisdiction="US" must mean ["US"], not ['U','S'].
+    result = gate_provenance(block(jurisdiction="US"), REGISTRY, use_jurisdiction="US")
+    assert result.verdict is Verdict.PASS
+    assert result.jurisdictions == ["US"]
+
+
+def test_use_jurisdiction_is_case_insensitive():
+    assert gate_provenance(block(), REGISTRY, use_jurisdiction="us").verdict is Verdict.PASS
+
+
+def test_empty_jurisdiction_means_nowhere_not_source_scope():
+    # An explicit empty scope must not be silently widened to the source's.
+    result = gate_provenance(block(jurisdiction=[]), REGISTRY, use_jurisdiction="US")
+    assert result.verdict is Verdict.BLOCKED
+
+
+def test_non_iterable_jurisdiction_does_not_crash():
+    result = gate_provenance(block(jurisdiction=123), REGISTRY)
+    assert result.jurisdictions == ["123"]  # coerced, never a crash
+
+
+def test_derivation_does_not_explode_string_jurisdictions():
+    a = block("a", jurisdiction="US")
+    b = StoredRecord("b", block("b", jurisdiction="US"), Verdict.PASS, ever_admitted=True)
+    derived = derive_provenance(
+        [a, b], registry=REGISTRY, record_id="d", source_id="internal-derived",
+        integrity_digest="sha256:x", attribution=["a", "b"],
+    )
+    assert derived["jurisdiction"] == ["US"]
+
+
 def test_derivation_with_no_common_jurisdiction_is_refused():
     a = block("a", jurisdiction=["US"])
     b = StoredRecord("b", block("b", jurisdiction=["JP"]), Verdict.PASS, ever_admitted=True)

@@ -51,12 +51,18 @@ def compose_license(parent_licenses, requested: str | None = None) -> str:
     if not parents:
         return requested or "proprietary"
 
-    strictest = max(parents, key=_rank)
+    top_rank = max(_rank(l) for l in parents)
+    strictest = {l for l in parents if _rank(l) == top_rank}
+    if len(strictest) > 1:
+        # Distinct licenses tie at the strictest level (only possible for unknown
+        # licenses) - refuse rather than pick one by input order.
+        raise ValueError(f"conflicting licenses at the strictest level: {sorted(strictest)}")
+    strictest_license = next(iter(strictest))
     if requested is None:
-        return strictest
-    if _rank(requested) < _rank(strictest):
+        return strictest_license
+    if _rank(requested) < top_rank:
         raise ValueError(
             f"derivative license {requested!r} is more permissive than its strictest "
-            f"parent {strictest!r}"
+            f"parent {strictest_license!r}"
         )
     return requested

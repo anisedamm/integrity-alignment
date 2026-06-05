@@ -35,3 +35,8 @@ def test_unknown_license_is_treated_as_most_restrictive():
     with pytest.raises(ValueError):
         compose_license(["weird-license"], requested="CC-BY-4.0")
     assert compose_license(["weird-license"]) == "weird-license"
+
+
+def test_conflicting_unknown_licenses_are_refused_not_picked_by_order():
+    with pytest.raises(ValueError, match="conflicting"):
+        compose_license(["weird-a", "weird-b"])

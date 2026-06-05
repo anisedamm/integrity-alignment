@@ -113,6 +113,25 @@ def _parse_iso(value: str) -> bool:
         return False
 
 
+def normalize_jurisdictions(value) -> list[str]:
+    """Coerce a jurisdiction value to a normalised list of region codes.
+
+    A bare string is one code (not exploded into characters); codes are
+    upper-cased and stripped so 'us' matches 'US'. A non-iterable is coerced to a
+    single code rather than crashing.
+    """
+    items = value if isinstance(value, (list, tuple, set)) else [value]
+    return [str(x).strip().upper() for x in items]
+
+
+def _cleared_jurisdictions(block: dict, src: dict) -> list[str]:
+    """Where a record is cleared: the block's jurisdiction if present (even if
+    empty = nowhere), else the source's, else ['*'] (global)."""
+    if isinstance(block, dict) and "jurisdiction" in block and block["jurisdiction"] is not None:
+        return normalize_jurisdictions(block["jurisdiction"])
+    return normalize_jurisdictions(src.get("jurisdictions") or ["*"])
+
+
 @dataclass
 class ProvenanceResult:
     """The P1 verdict for one record, plus the reasons behind it."""
@@ -274,7 +293,7 @@ def gate_provenance(
         return ProvenanceResult(record_id, Verdict.BLOCKED, [f"unknown source: {block['source_id']!r}"])
 
     # The jurisdictions this record is cleared for (block overrides source).
-    cleared = list(block.get("jurisdiction") or src.get("jurisdictions") or ["*"])
+    cleared = _cleared_jurisdictions(block, src)
 
     # Collect disqualifying (BLOCKED) and unanswerable (UNVERIFIABLE) reasons.
     blocked: list[str] = []
@@ -283,8 +302,10 @@ def gate_provenance(
     if src.get("status") != "active":
         blocked.append(f"source not active (status={src.get('status')!r})")
 
-    if use_jurisdiction is not None and "*" not in cleared and use_jurisdiction not in cleared:
-        blocked.append(f"not cleared for use in jurisdiction {use_jurisdiction!r} (cleared: {cleared})")
+    if use_jurisdiction is not None:
+        uj = str(use_jurisdiction).strip().upper()
+        if "*" not in cleared and uj not in cleared:
+            blocked.append(f"not cleared for use in jurisdiction {uj!r} (cleared: {cleared})")
 
     if src.get("access_class") != access:
         blocked.append(f"access_class claim {access!r} != registry {src.get('access_class')!r}")
@@ -369,6 +390,7 @@ def gate_batch(
     registry: dict[str, dict],
     verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
     resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
+    use_jurisdiction: str | None = None,
 ) -> BatchProvenanceReport:
     """Gate a batch of provenance blocks; admits none silently, isolates errors.
 
@@ -378,7 +400,7 @@ def gate_batch(
     results: list[ProvenanceResult] = []
     for b in blocks:
         try:
-            results.append(gate_provenance(b, registry, verify_signature, resolve_ref))
+            results.append(gate_provenance(b, registry, verify_signature, resolve_ref, use_jurisdiction))
         except Exception as exc:  # defensive: one bad record never sinks the batch
             rid = b.get("record_id") if isinstance(b, dict) else None
             results.append(
