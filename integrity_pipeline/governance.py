@@ -49,9 +49,11 @@ def reviews_overdue(
 ) -> list[OverdueReview]:
     """Return every proxy and audit-config threshold past its review_due date.
 
-    `as_of` defaults to today, so calling this from a test makes CI go red the
-    day a review lapses - the enforcement the registry's dates otherwise only
-    suggest. Pass an explicit date to audit against a fixed point in time.
+    A threshold is overdue once its `review_due` date is strictly in the past
+    (the due date itself is its last valid day). `as_of` defaults to today, so
+    calling this from a test makes CI go red the day after a review lapses -
+    the enforcement the registry's dates otherwise only suggest. Pass an
+    explicit date to audit against a fixed point in time.
     """
     as_of = as_of or date.today()
     data = read_registry_file(registry_path)
@@ -78,6 +80,17 @@ def reviews_overdue(
     return overdue
 
 
+def _threshold_matches(got, want) -> bool:
+    """Compare a registry threshold to the L1 value, normalising list/tuple.
+
+    Tolerates a missing (`None`) registry threshold - that is a mismatch to
+    report, not a crash: `list(None)` must never be reached.
+    """
+    if isinstance(want, (list, tuple)):
+        return isinstance(got, (list, tuple)) and list(got) == list(want)
+    return got == want
+
+
 def registry_l1_mismatches(registry_path: str | Path) -> list[str]:
     """Check the registry and the L1 code have not drifted apart.
 
@@ -100,13 +113,11 @@ def registry_l1_mismatches(registry_path: str | Path) -> list[str]:
         problems.append(f"proxy '{extra}' has no matching L1 threshold")
 
     for pid in sorted(expected & registered):
-        want = PROXY_THRESHOLDS[pid]
         got = proxies[pid].get("threshold")
-        # Normalise list/tuple so [0.0, 1.0] and (0.0, 1.0) compare equal.
-        if list(got) == list(want) if isinstance(want, (list, tuple)) else got == want:
-            continue
-        problems.append(
-            f"proxy '{pid}' threshold {got!r} does not match L1 value {want!r}"
-        )
+        if not _threshold_matches(got, PROXY_THRESHOLDS[pid]):
+            problems.append(
+                f"proxy '{pid}' threshold {got!r} does not match L1 value "
+                f"{PROXY_THRESHOLDS[pid]!r}"
+            )
 
     return problems

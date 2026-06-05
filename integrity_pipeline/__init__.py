@@ -23,7 +23,12 @@ from .l3_alignment import (
     load_registry,
     read_registry_file,
 )
-from .objective import recall_at_threshold, build_alignment_history, registry_target
+from .objective import (
+    recall_at_threshold,
+    build_alignment_history,
+    registry_target,
+    registry_objective,
+)
 from .governance import reviews_overdue, OverdueReview, registry_l1_mismatches
 from .pipeline import run_pipeline, PipelineReport
 
@@ -43,6 +48,7 @@ __all__ = [
     "recall_at_threshold",
     "build_alignment_history",
     "registry_target",
+    "registry_objective",
     "reviews_overdue",
     "OverdueReview",
     "registry_l1_mismatches",

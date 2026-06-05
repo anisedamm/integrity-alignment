@@ -25,18 +25,23 @@ import pandas as pd
 from .l3_alignment import read_registry_file
 
 
-def registry_target(registry_path: str | Path, proxy_id: str) -> float:
-    """The objective's pass line for a proxy, read from the registry.
+def registry_objective(registry_path: str | Path, proxy_id: str) -> tuple[float, str]:
+    """The (target_value, target_direction) a proxy stands for, from the registry.
 
-    One source of truth: the target is declared once in proxy_registry.yaml and
-    read here, instead of being retyped at every call site.
+    One source of truth: the objective is declared once in proxy_registry.yaml
+    and read here, instead of being retyped at every call site.
     """
     for proxy in read_registry_file(registry_path).get("proxies", []):
         if proxy["id"] == proxy_id:
             if "target_value" not in proxy:
                 raise KeyError(f"proxy '{proxy_id}' has no target_value in registry")
-            return float(proxy["target_value"])
+            return float(proxy["target_value"]), proxy.get("target_direction", ">=")
     raise KeyError(f"proxy '{proxy_id}' not found in registry")
+
+
+def registry_target(registry_path: str | Path, proxy_id: str) -> float:
+    """The objective's pass line for a proxy (see `registry_objective`)."""
+    return registry_objective(registry_path, proxy_id)[0]
 
 
 def recall_at_threshold(
@@ -70,6 +75,7 @@ def build_alignment_history(
     *,
     registry_path: str | Path = "proxy_registry.yaml",
     decision_threshold: float = 0.5,
+    positive: str = "pos",
     label_col: str = "label",
     score_col: str = "score",
 ) -> pd.DataFrame:
@@ -81,16 +87,35 @@ def build_alignment_history(
     measured value rather than a stipulated one.
 
     `target_value` is the objective's pass line; when omitted it is read from
-    the registry (`registry_target`), so the target is declared once there
-    rather than retyped here.
+    the registry, so the target is declared once there rather than retyped here.
+    `positive` is the positive-class label for the recall computation.
+
+    Recall is higher-is-better, so this guards against being pointed at a
+    lower-is-better proxy (which `audit_alignment` would then judge inverted):
+    supply a metric that matches the proxy's objective and direction.
     """
+    try:
+        registry_value, direction = registry_objective(registry_path, proxy_id)
+    except KeyError:
+        registry_value, direction = None, ">="
     if target_value is None:
-        target_value = registry_target(registry_path, proxy_id)
+        if registry_value is None:
+            raise KeyError(
+                f"proxy '{proxy_id}' has no target_value in the registry and "
+                f"none was supplied"
+            )
+        target_value = registry_value
+    if direction != ">=":
+        raise ValueError(
+            f"build_alignment_history computes recall (higher is better) but "
+            f"proxy '{proxy_id}' is lower-is-better (target_direction "
+            f"{direction!r}); supply a metric matching the objective"
+        )
 
     rows = []
     for batch, proxy_passed in batches:
         realised = recall_at_threshold(
-            batch[label_col], batch[score_col], decision_threshold
+            batch[label_col], batch[score_col], decision_threshold, positive
         )
         rows.append(
             {

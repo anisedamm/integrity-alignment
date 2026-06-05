@@ -106,27 +106,6 @@ def test_l2_feature_cols_allowlist_overrides_default():
 
 # --- L3 Alignment ---------------------------------------------------------
 
-def _history(proxy_id: str, n: int, aligned: bool) -> pd.DataFrame:
-    """History for a higher-is-better proxy (recall-like, target 0.85)."""
-    rng = np.random.default_rng(42)
-    passed = rng.integers(0, 2, n).astype(bool)
-    if aligned:
-        # true metric tracks the proxy: passing -> high metric
-        true_metric = np.where(passed, 0.9, 0.6) + rng.normal(0, 0.02, n)
-    else:
-        # proxy is green but the objective is independent of it (Goodhart)
-        true_metric = np.full(n, 0.6) + rng.normal(0, 0.02, n)
-        passed[:] = True
-    return pd.DataFrame(
-        {
-            "proxy_id": proxy_id,
-            "proxy_passed": passed,
-            "true_metric": true_metric,
-            "target_value": 0.85,
-        }
-    )
-
-
 def _proxy_meta(proxy_id: str) -> tuple[float, str]:
     proxy = next(p for p in load_registry(REGISTRY) if p["id"] == proxy_id)
     return float(proxy["target_value"]), proxy.get("target_direction", ">=")
@@ -165,16 +144,72 @@ def _full_history(aligned: bool = True, n: int = 60) -> pd.DataFrame:
 
 
 def test_l3_no_alarm_when_proxy_tracks_objective():
-    hist = _history("null_rate_lt_2pct", n=100, aligned=True)
+    hist = _aligned_history("null_rate_lt_2pct", n=100, aligned=True)
     assert audit_proxies(REGISTRY, hist) == []
 
 
 def test_l3_alarms_on_goodhart_drift():
-    hist = _history("null_rate_lt_2pct", n=100, aligned=False)
+    hist = _aligned_history("null_rate_lt_2pct", n=100, aligned=False)
     alarms = audit_proxies(REGISTRY, hist)
     assert len(alarms) == 1
     assert alarms[0].proxy_id == "null_rate_lt_2pct"
     assert "drifting" in alarms[0].verdict
+
+
+def test_l3_no_false_alarm_when_objective_consistently_met():
+    # Regression: a proxy that is green AND meets its objective on every batch
+    # (the ideal steady state) must NOT be flagged as drifting. Earlier the
+    # correlation collapsed to 0 on this constant data and raised a false alarm.
+    n = 60
+    hist = pd.DataFrame(
+        {
+            "proxy_id": "null_rate_lt_2pct",
+            "proxy_passed": True,
+            "true_metric": 0.90,  # always above the 0.85 target
+            "target_value": 0.85,
+        },
+        index=range(n),
+    )
+    assert audit_proxies(REGISTRY, hist) == []
+
+
+def test_l3_no_false_alarm_when_objective_met_regardless_of_pass():
+    # Passing varies but the objective is always met -> healthy, not drift.
+    n = 60
+    hist = pd.DataFrame(
+        {
+            "proxy_id": "null_rate_lt_2pct",
+            "proxy_passed": np.array([True, False] * (n // 2)),
+            "true_metric": 0.90,
+            "target_value": 0.85,
+        }
+    )
+    assert audit_proxies(REGISTRY, hist) == []
+
+
+def test_l3_fallback_path_respects_direction(tmp_path):
+    # Regression: a "<=" proxy WITHOUT a registry target_value uses the per-row
+    # history fallback, which must still honour direction. Aligned data
+    # (passing -> low error) must not alarm; a hardcoded >= would invert it.
+    reg = tmp_path / "reg.yaml"
+    reg.write_text(
+        "proxies:\n"
+        "  - id: ece\n"
+        "    stands_for: calibration error\n"
+        "    target_direction: '<='\n"  # note: no target_value -> fallback
+    )
+    n = 60
+    passed = np.array([True, False] * (n // 2))
+    true_metric = np.where(passed, 0.02, 0.20)  # passing -> low error (good)
+    hist = pd.DataFrame(
+        {
+            "proxy_id": "ece",
+            "proxy_passed": passed,
+            "true_metric": true_metric,
+            "target_value": 0.05,
+        }
+    )
+    assert audit_proxies(reg, hist) == []
 
 
 def test_l3_respects_lower_is_better_direction():
@@ -222,7 +257,7 @@ def test_audit_config_falls_back_to_defaults(tmp_path):
 def test_audit_uses_supplied_config_not_just_defaults():
     # Goodhart data alarms under the registry config; a permissive config must
     # suppress it - proving the auditor's thresholds are actually wired through.
-    hist = _history("null_rate_lt_2pct", n=100, aligned=False)
+    hist = _aligned_history("null_rate_lt_2pct", n=100, aligned=False)
     assert audit_proxies(REGISTRY, hist)  # registry/default config -> alarm
     permissive = AuditConfig(min_correlation=-1.0, max_green_target_gap=2.0)
     assert audit_proxies(REGISTRY, hist, config=permissive) == []
@@ -284,6 +319,25 @@ def test_l3_audits_a_computed_metric_goodhart():
     assert alarms[0].proxy_id == "null_rate_lt_2pct"
 
 
+def test_build_alignment_history_rejects_lower_is_better_proxy():
+    # score_in_range is "<=" (lower better); recall is higher-better, so the
+    # builder must refuse rather than silently produce an inverted audit.
+    batch = _scored_batch(50, recall_high=True, seed=0)
+    with pytest.raises(ValueError):
+        build_alignment_history(
+            [(batch, True)], "score_in_range", registry_path=REGISTRY
+        )
+
+
+def test_build_alignment_history_forwards_positive_label():
+    # Non-'pos' label encodings work when `positive` is supplied.
+    batch = pd.DataFrame({"label": [1, 1, 0], "score": [0.9, 0.8, 0.1]})
+    hist = build_alignment_history(
+        [(batch, True)], "null_rate_lt_2pct", registry_path=REGISTRY, positive=1
+    )
+    assert hist["true_metric"].iloc[0] == 1.0  # both positives recalled
+
+
 # --- Registry <-> code consistency ------------------------------------------
 
 def test_registry_matches_l1_thresholds():
@@ -302,6 +356,19 @@ def test_registry_mismatch_is_detected(tmp_path):
     problems = registry_l1_mismatches(reg)
     assert any("null_rate_lt_2pct" in p for p in problems)
     assert any("dup_rate_lt_1pct" in p for p in problems)  # missing entirely
+
+
+def test_registry_mismatch_no_crash_on_missing_list_threshold(tmp_path):
+    # Regression: a list-valued proxy (score_in_range) registered without a
+    # threshold key must be REPORTED, not crash with list(None) -> TypeError.
+    reg = tmp_path / "reg.yaml"
+    reg.write_text(
+        "proxies:\n"
+        "  - id: score_in_range\n"
+        "    stands_for: valid probabilities\n"  # no threshold key
+    )
+    problems = registry_l1_mismatches(reg)  # must not raise
+    assert any("score_in_range" in p for p in problems)
 
 
 # --- review_due enforcement (make provenance expire and be enforced) --------
@@ -385,6 +452,16 @@ def test_pipeline_headline_flags_overdue_reviews():
     assert report.integrity.passed
     assert report.overdue_reviews
     assert "past review" in report.headline
+
+
+def test_pipeline_does_not_crash_when_registry_absent(tmp_path):
+    # Regression: a missing registry (e.g. the relative default path from a
+    # non-repo-root cwd) must not crash a run that passed L1; the review check
+    # is skipped gracefully rather than raising FileNotFoundError.
+    report = run_pipeline(make_batch(), registry_path=tmp_path / "absent.yaml")
+    assert report.integrity.passed
+    assert report.overdue_reviews == []
+    assert "tracking their objectives" in report.headline
 
 
 if __name__ == "__main__":

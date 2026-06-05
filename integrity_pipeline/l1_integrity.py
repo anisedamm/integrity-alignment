@@ -29,6 +29,11 @@ REQUIRED_COLUMNS: dict[str, str] = {
 
 VALID_LABELS = {"pos", "neg"}
 
+# Identifier/key columns: unique per row, not features. Declared here once and
+# imported by L2 so integrity and drift monitoring share a single notion of
+# "which columns are identity, not signal".
+KEY_COLUMNS = {"user_id"}
+
 # Authored, calibrated thresholds. Each one is registered as a proxy in
 # proxy_registry.yaml so L3 can audit whether it still tracks its objective.
 NULL_RATE_MAX = 0.02

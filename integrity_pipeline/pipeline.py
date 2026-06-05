@@ -96,6 +96,12 @@ def run_pipeline(
     if history is not None:
         report.alignment = audit_alignment(registry_path, history)
 
-    report.overdue_reviews = reviews_overdue(registry_path, as_of=review_as_of)
+    # Governance is an add-on, not the core verdict: a missing/unresolvable
+    # registry (e.g. the relative default path from a non-repo-root cwd) must
+    # not crash a run that otherwise passed L1. Check reviews only when the
+    # registry is actually there; when history was supplied, audit_alignment
+    # above already surfaces a bad path loudly.
+    if Path(registry_path).exists():
+        report.overdue_reviews = reviews_overdue(registry_path, as_of=review_as_of)
 
     return report

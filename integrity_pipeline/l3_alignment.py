@@ -57,8 +57,9 @@ class AuditConfig:
     min_history: int = DEFAULT_MIN_HISTORY
 
     @classmethod
-    def from_registry(cls, path: str | Path) -> "AuditConfig":
-        cfg = read_registry_file(path).get("audit_config") or {}
+    def from_data(cls, data: dict) -> "AuditConfig":
+        """Build from an already-parsed registry dict (avoids re-reading it)."""
+        cfg = (data or {}).get("audit_config") or {}
 
         def _val(key: str, default):
             entry = cfg.get(key)
@@ -71,6 +72,10 @@ class AuditConfig:
             ),
             min_history=int(_val("min_history", DEFAULT_MIN_HISTORY)),
         )
+
+    @classmethod
+    def from_registry(cls, path: str | Path) -> "AuditConfig":
+        return cls.from_data(read_registry_file(path))
 
 
 def read_registry_file(path: str | Path) -> dict:
@@ -125,13 +130,17 @@ def audit_alignment(
     the history's `target_value` column is only a fallback. `config` supplies
     the auditor's own thresholds (registry `audit_config`, else defaults).
 
-    The alignment signal is the agreement between *passing the proxy* and
-    *meeting the objective* - direction-aware, so a lower-is-better objective
-    (e.g. calibration error) is judged correctly rather than inverted.
+    Two signals, either of which raises an alarm: the green-vs-target *gap*
+    (the proxy passes far more often than the objective is actually met), and
+    the *correlation* between passing and the direction-adjusted metric (so a
+    lower-is-better objective is not inverted). The correlation is skipped when
+    it carries no information - a proxy that simply always meets its target is
+    healthy, not drifting.
     """
-    registry = load_registry(registry_path)
+    data = read_registry_file(registry_path)
+    registry = data.get("proxies", [])
     if config is None:
-        config = AuditConfig.from_registry(registry_path)
+        config = AuditConfig.from_data(data)
 
     result = AuditResult()
     for proxy in registry:
@@ -143,32 +152,40 @@ def audit_alignment(
         result.audited.append(pid)
 
         direction = proxy.get("target_direction", ">=")
-        if "target_value" in proxy:
-            meets = _meets_target(
-                rows["true_metric"], float(proxy["target_value"]), direction
-            )
-        else:  # fall back to a per-row target carried in the history
-            meets = rows["true_metric"] >= rows["target_value"]
+        # Target from the registry (declared once); the per-row history column
+        # is only a fallback. Direction is honoured on BOTH paths.
+        target = (
+            float(proxy["target_value"])
+            if "target_value" in proxy
+            else rows["target_value"]
+        )
+        meets = _meets_target(rows["true_metric"], target, direction).astype(float)
 
         passed = rows["proxy_passed"].astype(float)
-        meets_f = meets.astype(float)
-        # Agreement between passing and meeting the objective. Undefined when
-        # either never varies (e.g. always-green) -> treat as 0 (no signal).
-        if passed.nunique() < 2 or meets_f.nunique() < 2:
-            corr = 0.0
+        # Does passing predict *meeting the objective*? Measured on the
+        # direction-adjusted metric so a lower-is-better objective is not
+        # inverted. When passing or the metric never varies the correlation is
+        # uninformative, so we drop it and let the gap carry the signal -
+        # otherwise a proxy that simply always meets its target (the ideal
+        # steady state) collapses the metric to a constant and would be
+        # misread as drift.
+        adjusted = rows["true_metric"] if direction == ">=" else -rows["true_metric"]
+        if passed.nunique() < 2 or adjusted.nunique() < 2:
+            corr = None
         else:
-            corr = float(np.corrcoef(passed, meets_f)[0, 1])
+            corr = float(np.corrcoef(passed, adjusted)[0, 1])
 
         green_rate = float(passed.mean())
-        target_rate = float(meets_f.mean())
+        target_rate = float(meets.mean())
         gap = green_rate - target_rate
 
-        if corr < config.min_correlation or gap > config.max_green_target_gap:
+        corr_drift = corr is not None and corr < config.min_correlation
+        if corr_drift or gap > config.max_green_target_gap:
             result.alarms.append(
                 AlignmentAlarm(
                     proxy_id=pid,
                     stands_for=proxy["stands_for"],
-                    proxy_target_corr=round(corr, 3),
+                    proxy_target_corr=round(corr, 3) if corr is not None else float("nan"),
                     green_but_missing_target_gap=round(gap, 3),
                     verdict="proxy drifting from objective - recalibrate or retire",
                 )

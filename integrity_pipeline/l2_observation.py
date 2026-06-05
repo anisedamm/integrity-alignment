@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
+from .l1_integrity import KEY_COLUMNS
+
 # A feature is flagged as "drifted" when its population stability index
 # crosses this line. PSI is descriptive, not a gate: we report how much and
 # where, not pass/fail.
@@ -24,8 +26,9 @@ PSI_DRIFT_THRESHOLD = 0.2
 
 # Identifier/key columns are numeric but carry no distribution to monitor - a
 # row's position in the keyspace is not a feature, so "drift" on it is noise.
-# Excluded from PSI by default; override by passing `feature_cols` explicitly.
-NON_FEATURE_COLUMNS = {"user_id"}
+# Sourced from L1 (single definition of the keyspace) and excluded from PSI by
+# default; override by passing `feature_cols` explicitly.
+NON_FEATURE_COLUMNS = KEY_COLUMNS
 
 
 @dataclass

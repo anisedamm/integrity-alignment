@@ -71,6 +71,12 @@ history = build_alignment_history(
 result = audit_alignment("proxy_registry.yaml", history)
 ```
 
+`registry_path` (default `"proxy_registry.yaml"`) resolves relative to the
+working directory - pass an absolute path when running from elsewhere. A
+missing registry makes `run_pipeline` skip the review check rather than fail
+the run, but `audit_alignment` needs the registry and will raise if it is
+absent.
+
 ## The three design rules
 
 1. **Never let a verdict masquerade as understanding.** L1 says "passed", not
