@@ -173,17 +173,23 @@ def default_resolve_ref(ref: str) -> RefStatus:
 
 def _classify_ref(
     kind: str,
-    ref: str,
+    ref: object,
     resolve_ref: "Callable[[str], RefStatus]",
     blocked: list[str],
     unverifiable: list[str],
 ) -> None:
-    """Resolve a reference and route it: revoked/expired -> blocked, unknown ->
-    unverifiable (the resolver could not answer; that is not innocence)."""
-    status = resolve_ref(ref)
+    """Resolve a reference and route it: revoked/expired -> blocked, anything
+    not explicitly ACTIVE -> unverifiable (the resolver could not vouch for it;
+    that is not innocence). Only an exact ACTIVE admits the reference."""
+    if not isinstance(ref, str):
+        unverifiable.append(f"{kind} reference is not a string")
+        return
+    status = resolve_ref(ref.strip())
     if status in (RefStatus.REVOKED, RefStatus.EXPIRED):
         blocked.append(f"{kind} {ref!r} is {status.value}")
-    elif status is RefStatus.UNKNOWN:
+    elif status is RefStatus.ACTIVE:
+        return  # the only admitting outcome
+    else:  # UNKNOWN, None, or any unrecognised status -> fail closed
         unverifiable.append(f"{kind} {ref!r} could not be resolved")
 
 

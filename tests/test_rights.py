@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from integrity_pipeline import (
     gate_provenance,
     Verdict,
@@ -112,3 +114,52 @@ def test_resweep_propagates_a_rights_revocation():
 
     assert store.get("r-001").verdict is Verdict.BLOCKED
     assert len(report.revoked) == 1
+
+
+# --- resolver hardening (fail-closed) -------------------------------------
+
+def test_resolver_fails_closed_on_non_active_status():
+    rights = {
+        "g-suspended": {"id": "g-suspended", "kind": "authorization", "status": "suspended"},
+        "g-blank": {"id": "g-blank", "kind": "authorization", "status": ""},
+        "g-cap": {"id": "g-cap", "kind": "authorization", "status": "Revoked"},
+        "g-active": {"id": "g-active", "kind": "authorization", "status": "active"},
+    }
+    r = make_registry_resolver(rights)
+    assert r("g-suspended") is RefStatus.UNKNOWN  # not ACTIVE - fail closed
+    assert r("g-blank") is RefStatus.UNKNOWN
+    assert r("g-cap") is RefStatus.REVOKED        # casing normalised
+    assert r("g-active") is RefStatus.ACTIVE
+
+
+def test_resolver_handles_malformed_expiry_without_crashing():
+    rights = {"g": {"id": "g", "kind": "authorization", "status": "active", "expires_on": "soon"}}
+    assert make_registry_resolver(rights)("g") is RefStatus.UNKNOWN
+
+
+def test_resolver_without_as_of_uses_today():
+    # consent-expired (2026-01-01) is past today's date in this environment.
+    assert resolver()("consent-expired") is RefStatus.EXPIRED
+
+
+def test_load_rights_registry_rejects_malformed_grant(tmp_path):
+    p = tmp_path / "r.yaml"
+    p.write_text("grants:\n  - id: g\n    kind: authorization\n")  # missing status
+    with pytest.raises(ValueError):
+        load_rights_registry(p)
+
+
+def test_nonstring_reference_is_unverifiable():
+    block = restricted_block(authorization_ref=["x"])
+    assert gate_provenance(block, REGISTRY, resolve_ref=resolver()).verdict is Verdict.UNVERIFIABLE
+
+
+def test_padded_reference_is_stripped_and_resolves():
+    block = restricted_block(authorization_ref=" contract-42 ")
+    assert gate_provenance(block, REGISTRY, resolve_ref=resolver()).verdict is Verdict.PASS
+
+
+def test_unrecognized_resolver_result_fails_closed():
+    # A resolver that violates the contract (returns None) must not admit.
+    result = gate_provenance(restricted_block(), REGISTRY, resolve_ref=lambda ref: None)
+    assert result.verdict is Verdict.UNVERIFIABLE
