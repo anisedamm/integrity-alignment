@@ -96,7 +96,10 @@ def build_alignment_history(
     """
     try:
         registry_value, direction = registry_objective(registry_path, proxy_id)
-    except KeyError:
+    except (KeyError, FileNotFoundError):
+        # No registry / proxy not found: an explicit target_value can still
+        # drive the build; the direction guard is best-effort without a
+        # registry to consult, so don't force a read the caller didn't need.
         registry_value, direction = None, ">="
     if target_value is None:
         if registry_value is None:

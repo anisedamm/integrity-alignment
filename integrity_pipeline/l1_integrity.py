@@ -31,8 +31,9 @@ VALID_LABELS = {"pos", "neg"}
 
 # Identifier/key columns: unique per row, not features. Declared here once and
 # imported by L2 so integrity and drift monitoring share a single notion of
-# "which columns are identity, not signal".
-KEY_COLUMNS = {"user_id"}
+# "which columns are identity, not signal". Frozen because L2 aliases it - no
+# caller should be able to mutate one view and corrupt the other.
+KEY_COLUMNS = frozenset({"user_id"})
 
 # Authored, calibrated thresholds. Each one is registered as a proxy in
 # proxy_registry.yaml so L3 can audit whether it still tracks its objective.

@@ -338,6 +338,19 @@ def test_build_alignment_history_forwards_positive_label():
     assert hist["true_metric"].iloc[0] == 1.0  # both positives recalled
 
 
+def test_build_alignment_history_explicit_target_needs_no_registry(tmp_path):
+    # Regression: supplying target_value explicitly must not force a registry
+    # read, so a missing registry file is fine on this path.
+    batch = _scored_batch(20, recall_high=True, seed=0)
+    hist = build_alignment_history(
+        [(batch, True)],
+        "any_proxy",
+        target_value=0.85,
+        registry_path=tmp_path / "absent.yaml",
+    )
+    assert hist["target_value"].iloc[0] == 0.85
+
+
 # --- Registry <-> code consistency ------------------------------------------
 
 def test_registry_matches_l1_thresholds():
