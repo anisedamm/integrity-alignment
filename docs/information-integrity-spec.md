@@ -96,6 +96,7 @@ contract as its R1 counterpart.
   source + license/consent metadata; verify the source against a trusted-source
   registry. Missing or untrusted provenance does not pass — it is marked
   *unverifiable* and blocked (or quarantined), never defaulted to clean.
+  Detailed design: [`p1-provenance-gate.md`](p1-provenance-gate.md).
 
 - **P2 — Originality observation** *(never blocks, never judges, like L2).*
   Compare content against a supplied reference corpus; emit similarity scores
