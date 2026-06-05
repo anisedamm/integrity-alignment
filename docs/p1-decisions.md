@@ -90,10 +90,15 @@ provenance is never dropped on aggregation, so a later takedown can be traced
 back to the exact contributing input (this is what makes P3's blame-attribution
 possible at all).
 
+**Re-classification is bounded, not open.** A review flagged that "a human may
+re-bless a transformed derivation as less-restricted" reopens the exact
+laundering path D4 closes. So the exception is **off by default**, and if ever
+enabled it must be: **logged**, **two-person**, and **non-transitive** — a
+re-blessed record may not itself become a clean *input* to further derivation
+(or mixing→transforming→re-blessing becomes a laundering loop with a sign-off).
+
 **Still open.** Representation of partial/weighted derivations (e.g. a record
-mostly from one source); whether a sufficiently-transformed derivation may be
-re-classified by human review (an explicit, logged exception, not an automatic
-one).
+mostly from one source).
 
 ---
 

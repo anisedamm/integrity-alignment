@@ -72,44 +72,83 @@ The gate's job is not to be the authority on rights; it is to refuse to proceed
 without one. (Hence: call-out validation, the two-person rule for non-public
 sources, most-restrictive-wins composition, quarantine + adjudication queue.)
 
-## 7. The holes found on review
+## 7. The hole under the holes (found on review)
 
-A spec is only honest if it names what it has not yet solved. Re-reading
-surfaced these, roughly in order of how load-bearing they are:
+Re-reading — and an independent adversarial review — surfaced one structural
+gap that *generates* most of the others:
 
-1. **Temporal blindness (the biggest).** P1 gates at *ingestion*, but rights
-   change afterwards — consent revoked, license expired, source later revoked,
-   right-to-erasure. Nothing re-validates data already passed and in use. The
-   model needs **revocation propagation**: a way to re-gate or recall records
-   when the trust that admitted them lapses. Gating is not a one-time event.
-2. **Unit-of-analysis mismatch.** The existing pipeline is *tabular rows*; P2 is
-   *document/text*; P1 metadata is "per record". Per-row provenance does not
-   scale and often does not make sense — provenance naturally attaches at the
-   *source/batch* level, with rows inheriting it. The model must define its unit
-   and how provenance flows from batch to row.
-3. **The provenance block is not tamper-evident.** P1 verifies the *content*
-   digest but nothing signs the *metadata* itself, so `source_id` /
-   `authorization_ref` could be forged. The provenance block needs its own
-   integrity protection, or trust in it is unfounded.
-4. **No record identity / event linkage.** P3 back-tests against later rights
-   events, but the schema has no persistent **record id** to join a takedown
-   back to what was ingested. Without it, P3 cannot attribute a violation to a
-   source, and the `chain` is untraceable in practice.
-5. **Registry topology is unspecified.** There are now three registry-shaped
-   things (data-quality `proxy_registry.yaml`, the trusted-source registry, the
-   rights proxies). Their number, relationship, and ownership must be defined,
-   or they drift apart — the very failure `registry_l1_mismatches` exists to
-   catch, one level up.
-6. **PII detection gap.** `requires_consent` is declared *per source*; nothing
-   catches personal data appearing in a source not marked as needing consent.
-   Declared-consent is itself a proxy that needs a detector behind it.
-7. **Orchestration of six layers is undefined.** P1 precedes L1, but where P2/P3
-   sit relative to L1/L2/L3 in one pass is unstated.
+> **The specs describe stateless, ingestion-time checks but promise stateful,
+> longitudinal, rights-tracking guarantees.** Revocation propagation, takedown
+> back-tracing, and P3's windowed audit all require a *persistent provenance
+> store with stable record identity* — which the design never introduces, and
+> the existing substrate (a one-shot function over a DataFrame, keyed only by
+> `user_id`) does not have. A gate that runs only at t=0 cannot honour promises
+> about t+90 days.
 
-> These are recorded, not yet resolved. Implementation starts at **P1**, the
-> most checkable layer — and even P1's first cut must at minimum carry a
-> **record/batch identity** and treat provenance at a granularity that admits
-> later **re-gating**, so holes 1, 2 and 4 are not designed out of reach.
+The specific holes, reconciled and ordered by how load-bearing they are:
+
+1. **No re-gating mechanism (the biggest).** P1 gates at *ingestion*, but rights
+   change afterwards — consent revoked, license expired, source revoked,
+   right-to-erasure. There is no "next run" over records already ingested and
+   embedded in a model/table. Needs a **standing re-gating sweep** over a
+   persistent store, plus a **downstream taint/propagation model** (what happens
+   to a trained artifact when an input is revoked).
+2. **No persistent record identity → P3 and re-gating are unimplementable.** The
+   schema has `source_id` (shared) and `integrity_digest` (changes under any
+   transform) but no stable **`record_id`** to join a later takedown back to an
+   ingested record, nor `derived_from` lineage to trace derivations forward.
+3. **The provenance block is not tamper-evident.** Authenticity verifies the
+   *content* digest, but the *metadata* (`source_id`, `access_class`,
+   `authorization_ref`) is unsigned and attacker-controlled — a content-valid
+   digest with a forged origin sails through. The source must **sign the
+   provenance block**, not just the content.
+4. **Unit-of-analysis mismatch.** Existing pipeline = tabular rows; P1 attaches
+   ~9 fields + resolver call-outs *per row* (millions of external calls per
+   batch); P2 works on *documents/spans*. The unit is never chosen. Provenance
+   should attach at **source/batch** level (rows inherit); P2 is a different,
+   text-document unit and must stop pretending to share L1's row model.
+5. **Orchestration undefined.** Only P1's slot is fixed (before L1). P2 needs
+   its own stage/unit; **P3 cannot be a per-run task** — its ground truth is
+   lagging, so it is an **out-of-band, scheduled, event-driven** audit over the
+   store, not a stage in the synchronous pass.
+6. **P3's target is circular and survivorship-biased.** "Rights-event rate ≤
+   baseline" needs the rate *no problem materialised*, but only *surfaced*
+   violations are observed. P3 yields a **lower-bound drift indicator only**,
+   not a compliance rate; `baseline` must be a concrete trailing surfaced-event
+   rate, and proactive sampling is needed to counter survivorship.
+7. **`acknowledged_fraction` is itself an unowned proxy.** Every P2 category hint
+   pivots on detecting quotes/citations — noisy, and undefined for non-prose.
+   It must be a registered, calibrated proxy with stated error rates, not
+   presented as a clean measurement.
+8. **PII detection gap.** `requires_consent` fires only on a *source label*;
+   undeclared personal data (free-text, scraped PII) is waved through. Needs a
+   content-level, descriptive PII detector that routes to human review.
+9. **Registry topology unspecified.** Three-plus registry-shaped things
+   (`proxy_registry.yaml`, trusted-source registry, rights proxies) with
+   undefined relationships, and `reviews_overdue` only reaches the existing
+   file. The map and the governance scope must be drawn.
+10. **Availability / laundering edges.** Fail-closed + most-restrictive-wins +
+    resolver-outage→UNVERIFIABLE can quarantine an arbitrary fraction of a batch
+    with only a human queue as exit (no SLA, untenable at scale) — needs a
+    blast-radius budget and resolver-degradation fallback. And D4's "re-classify
+    a transformed derivation by human review" reopens the laundering path it
+    exists to close — it must be bounded (logged, two-person, non-transitive).
+
+Lower-priority, same roots: **jurisdiction** (rights are region-specific; a
+global PASS may be illegal somewhere) and **corpus staleness** (yesterday's
+"original" overlaps tomorrow's corpus with no re-observe trigger — temporal
+blindness on the P2 side).
+
+## 8. The fix direction: build the spine before the layers
+
+The honest consequence: **persistence + record identity + re-gating is the
+spine, and it comes first.** P1/P2/P3 are not stateless filters bolted before
+L1; they are operations over a *provenance store* of identified records that can
+be revisited as trust changes. The specs were adjusted accordingly (see
+`information-integrity-spec.md` §8), and **even P1's first implementation carries
+a `record_id`, attaches provenance at batch granularity, and is a pure function
+of (provenance + current registry) so re-running re-gates** — so holes 1, 2 and
+4 are not designed out of reach on day one.
 
 ## The through-line
 

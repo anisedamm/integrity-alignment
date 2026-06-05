@@ -170,6 +170,53 @@ Open questions, each of which is a design fork, not an implementation detail:
 
 ---
 
+## 8. Revision after review — the persistence & identity spine
+
+A design review found one structural gap beneath the rest: **the P-layers were
+written as stateless, ingestion-time checks but promise stateful, longitudinal
+guarantees** (revocation propagation, takedown back-tracing, windowed audits).
+A gate that runs only at ingestion cannot honour a promise about a consent
+revoked next month. The fix is to treat the P-layers as operations over a
+**persistent provenance store of identified records**, not filters bolted
+before L1. Concretely:
+
+- **Record identity is mandatory.** Every record carries a stable `record_id`
+  (and `derived_from` lineage) so a later rights event can be joined back to it
+  and derivations traced forward. Without this, §4's P3 and revocation
+  propagation are unimplementable.
+- **Provenance attaches at source/batch granularity; rows inherit.** Per-row
+  resolver call-outs do not scale. The unit of provenance is the batch/source;
+  P2 operates on a *different* unit (documents/spans) and does not share L1's
+  row model — they must not be conflated.
+- **Gating is idempotent and repeatable, not one-shot.** P1 is a pure function
+  of (provenance + current registry), so a scheduled **re-gating sweep** over
+  the store re-evaluates already-ingested records when trust changes (source
+  revoked, consent withdrawn, license expired). Downstream artifacts trained on
+  a now-revoked record need an explicit **taint/propagation policy** (retrain
+  trigger, quarantine of derivatives, or logged residual-risk acceptance).
+- **The provenance block is signed, not just the content.** Authenticity must
+  bind the *claims of origin* (`source_id`, `access_class`, `authorization_ref`,
+  content digest, `record_id`) under the source's key — otherwise a content-valid
+  digest with a forged origin passes.
+- **P3 is out-of-band.** It is a scheduled, event-driven audit over the store,
+  not a stage in the synchronous per-batch pass; its alarms are a *lower-bound
+  drift indicator* (surfaced events only), never a compliance rate.
+- **Registry map.** Three governed artifacts, related but distinct:
+  `proxy_registry.yaml` (data-quality proxies + audit_config), the
+  **trusted-source registry** (R2), and the **rights-proxy registry** (R3). Each
+  needs `review_due` enforcement extended to cover it — today's
+  `governance.reviews_overdue` only reaches the first.
+- **Jurisdiction is a field, not an afterthought.** A PASS is scoped to the
+  jurisdictions a record's rights actually cover; a global green is dishonest.
+
+These are recorded as the **build order**: the persistence + identity + re-gating
+spine precedes the cleverness of any single layer. The remaining content holes
+(PII detection behind declared-consent; `acknowledged_fraction` as its own
+calibrated proxy; corpus versioning; availability/blast-radius budget; bounding
+the D4 re-classification exception) are tracked in the per-layer specs and
+[`information-integrity-thought-flow.md`](information-integrity-thought-flow.md)
+§7.
+
 ## The through-line
 
 > Classical integrity asks *is the data correct?* This expansion asks *did we

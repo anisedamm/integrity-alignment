@@ -33,7 +33,10 @@ content (it cannot — see §6); they are **attached at ingestion and protected*
 
 | Field | Type | Purpose | Missing → |
 |-------|------|---------|-----------|
+| `record_id` | string | Stable identity that survives transforms; lets a later rights event (takedown, revocation) join back to this record, and a re-gating sweep find it | UNVERIFIABLE |
+| `derived_from` | list | `record_id`s this was derived from — lineage for forward tracing and revocation propagation | — (optional) |
 | `source_id` | string | Origin; must resolve in the trusted-source registry | UNVERIFIABLE |
+| `provenance_signature` | string | The source's signature over the block (origin claims + content digest + `record_id`), making the *metadata* tamper-evident, not just the content | UNVERIFIABLE |
 | `acquisition_method` | enum | How obtained: `licensed_api` \| `public_crawl` \| `partner_feed` \| `user_submitted` \| `purchased` \| `internal` | UNVERIFIABLE |
 | `access_class` | enum | Source's declared access status: `public` \| `restricted` \| `private` | UNVERIFIABLE |
 | `license` | string | SPDX-style id, `proprietary`, or `none` | UNVERIFIABLE |
@@ -46,6 +49,20 @@ content (it cannot — see §6); they are **attached at ingestion and protected*
 A provenance block that is *present but internally inconsistent* (e.g.
 `access_class: private` with `authorization_ref: n/a`) is **BLOCKED**, not
 `UNVERIFIABLE` — the contradiction is itself disqualifying information.
+
+**Granularity.** Provenance attaches at the **source/batch** level and rows
+inherit it; per-row resolver call-outs do not scale (a million-row batch would
+mean a million external calls). Per-record provenance is reserved for records
+that genuinely have independent origins. The `record_id` is still per-record so
+identity and lineage survive even when the provenance block is shared.
+
+**Re-gating, not one-shot.** Because the gate is a pure function of (provenance
++ current registry state), a scheduled **re-gating sweep** over the persistent
+provenance store re-evaluates already-ingested records when trust changes — a
+revoked source or withdrawn consent flips them from PASS toward BLOCKED on the
+next sweep, not just at ingestion. Records embedded in a downstream artifact
+additionally need that artifact's **taint policy** (retrain / quarantine /
+logged residual-risk), which is out of P1's scope but depends on `derived_from`.
 
 ---
 
@@ -80,9 +97,12 @@ A subtle but essential split:
 
 - **Trust** = "is this source on the allow-list, active, and used by a permitted
   method?" — a *registry lookup*.
-- **Authenticity** = "is the content actually what this source emitted,
-  unaltered?" — a *cryptographic check* of `integrity_digest` against the
-  source's `authenticity_scheme`.
+- **Authenticity** = "is the content — *and the claim of where it came from* —
+  actually what this source emitted, unaltered?" — a *cryptographic check* of
+  `provenance_signature` over the block (origin claims + `integrity_digest` +
+  `record_id`) against the source's `authenticity_scheme`. Signing only the
+  content would prove "unaltered bytes" but not "from whom"; binding the origin
+  claims into the signature is what makes a forged `source_id` detectable.
 
 Both must pass. A trusted source with a **failing authenticity check** is
 BLOCKED: the content claims an origin it cannot prove, which is the closest

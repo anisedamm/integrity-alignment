@@ -110,6 +110,16 @@ question.
   like all the others, and audited by P3.
 - **`category_hint` is advisory.** It biases a human's attention; it does not
   replace the human.
+- **`acknowledged_fraction` is itself a proxy, not a clean measurement.**
+  Detecting whether overlap sits inside a quote/citation is noisy (varied
+  styles, distant citations) and *undefined for non-prose/tabular data*. Since
+  every category hint in §5 pivots on it, it must be a **registered, calibrated
+  proxy with stated error rates** (audited by P3), and reported as `n/a` where
+  there is no notion of quotation.
+- **The corpus is a moving snapshot.** Yesterday's "original" can overlap
+  tomorrow's larger corpus; P2 needs corpus **versioning** and a re-observe
+  trigger, or its originality reading silently goes stale (the temporal blind
+  spot of §1-of-the-thought-flow, on the P2 side).
 
 ---
 

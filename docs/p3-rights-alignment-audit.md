@@ -100,8 +100,12 @@ review-bound — the regress bottoms out in the open, as before.
 
 - **Lagging truth** — P3 detects drift after it has already cost something; it
   reduces recurrence, it does not prevent first occurrence.
-- **Survivorship** — only surfaced violations enter the ground truth; silent
-  ones are invisible, so a low alarm rate is not a clean bill.
+- **Survivorship → lower-bound only.** Only *surfaced* violations enter the
+  ground truth, so P3's gap is a **lower-bound drift indicator**, never a
+  compliance rate. `baseline` (the §5 target) must be a concrete *trailing
+  surfaced-event rate per source*, not an absolute "true" rate the data cannot
+  supply — and proactive sampling/audits are needed to counter the bias rather
+  than waiting on inbound complaints. A low alarm rate is not a clean bill.
 - **Attribution of blame is hard** — a takedown may implicate one source among
   many in a derived record; the composition `chain` (P1 §7) is what makes the
   audit traceable at all.
