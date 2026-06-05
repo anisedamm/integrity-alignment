@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 from integrity_pipeline import (
     ProvenanceStore,
+    ProvenanceResult,
+    Verdict,
     gate_provenance,
     load_source_registry,
     audit_rights,
@@ -83,3 +86,43 @@ def test_only_admitted_records_are_in_scope():
 def test_headline_marks_lower_bound():
     report = audit_rights(admitted_store("ingest-a", 10), [], min_history=5)
     assert "lower-bound" in report.headline
+
+
+def test_re_gated_record_still_counts_as_evidence():
+    # A record admitted then flipped to BLOCKED by a rights event is the
+    # STRONGEST evidence - it must not drop out of the audit.
+    store = admitted_store("ingest-a", 6)
+    store._set_verdict("ingest-a-0", Verdict.BLOCKED)  # re-gated, but ever_admitted
+    events = [RightsEvent("takedown", "2026-07-01", record_id="ingest-a-0")]
+    report = audit_rights(store, events, max_event_rate=0.1, min_history=5)
+    assert len(report.alarms) == 1
+    assert report.alarms[0].events == 1
+
+
+def test_unattributable_events_are_surfaced_not_dropped():
+    store = admitted_store("ingest-a", 6)
+    events = [RightsEvent("complaint", "2026-07-01")]  # names no record or source
+    report = audit_rights(store, events, min_history=5)
+    assert report.unattributable_events == 1
+    assert "unattributable" in report.headline
+
+
+def test_trailing_window_excludes_stale_events():
+    store = admitted_store("ingest-a", 10)
+    events = [RightsEvent("takedown", "2025-01-01", record_id=f"ingest-a-{i}") for i in range(4)]
+    # Lifetime (no window): the old events still alarm.
+    assert audit_rights(store, events, max_event_rate=0.1, min_history=5).alarms
+    # 90-day trailing window ending 2026-06-05: the 2025 events fall out.
+    report = audit_rights(
+        store, events, max_event_rate=0.1, min_history=5, window_days=90, as_of=date(2026, 6, 5)
+    )
+    assert report.alarms == []
+
+
+def test_no_crash_when_a_block_lacks_source_id():
+    store = admitted_store("ingest-a", 5)
+    weird = make_block("weird")
+    del weird["source_id"]
+    store.add(weird, ProvenanceResult("weird", Verdict.PASS, []))  # legacy/malformed
+    report = audit_rights(store, [], min_history=3)  # must not raise on a None source
+    assert "<unknown>" in report.unaudited

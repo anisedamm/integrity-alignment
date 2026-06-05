@@ -43,6 +43,7 @@ class StoredRecord:
     record_id: str
     block: dict
     verdict: Verdict
+    ever_admitted: bool = False  # was PASS at least once (survives a later re-gate)
 
 
 class ProvenanceStore:
@@ -56,7 +57,9 @@ class ProvenanceStore:
         rid = result.record_id or (block.get("record_id") if isinstance(block, dict) else None)
         if not isinstance(rid, str) or not rid:
             raise ValueError("cannot store a record without a string record_id")
-        self._records[rid] = StoredRecord(record_id=rid, block=dict(block), verdict=result.verdict)
+        existing = self._records.get(rid)
+        ever = result.verdict is Verdict.PASS or bool(existing and existing.ever_admitted)
+        self._records[rid] = StoredRecord(rid, dict(block), result.verdict, ever)
 
     def get(self, record_id: str) -> StoredRecord | None:
         return self._records.get(record_id)
@@ -85,7 +88,11 @@ class ProvenanceStore:
 
     def save(self, path: str | Path) -> None:
         data = {
-            rid: {"block": rec.block, "verdict": rec.verdict.value}
+            rid: {
+                "block": rec.block,
+                "verdict": rec.verdict.value,
+                "ever_admitted": rec.ever_admitted,
+            }
             for rid, rec in self._records.items()
         }
         Path(path).write_text(json.dumps(data, indent=2, sort_keys=True))
@@ -95,7 +102,9 @@ class ProvenanceStore:
         store = cls()
         data = json.loads(Path(path).read_text()) if Path(path).exists() else {}
         for rid, rec in data.items():
-            store._records[rid] = StoredRecord(rid, rec["block"], Verdict(rec["verdict"]))
+            store._records[rid] = StoredRecord(
+                rid, rec["block"], Verdict(rec["verdict"]), rec.get("ever_admitted", False)
+            )
         return store
 
 

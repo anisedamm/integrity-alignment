@@ -17,8 +17,8 @@ that should itself be registered and calibrated (kept a parameter for now).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
-from .p1_provenance import Verdict
 from .provenance_store import ProvenanceStore
 
 DEFAULT_MAX_EVENT_RATE = 0.1  # proxy: surfaced-event rate above this is drift
@@ -50,6 +50,7 @@ class RightsAuditReport:
     alarms: list[RightsAlarm] = field(default_factory=list)
     audited: list[str] = field(default_factory=list)
     unaudited: list[str] = field(default_factory=list)
+    unattributable_events: int = 0  # surfaced but join-able to no record/source
 
     @property
     def headline(self) -> str:
@@ -57,9 +58,31 @@ class RightsAuditReport:
             f"rights audit (lower-bound): {len(self.alarms)} source(s) drifting, "
             f"{len(self.unaudited)} too sparse to judge"
         )
+        if self.unattributable_events:
+            base += f", {self.unattributable_events} unattributable event(s)"
         if self.alarms:
             return base + f": {[a.subject for a in self.alarms]}"
         return base
+
+
+def _parse_date(value: str) -> date | None:
+    try:
+        return date.fromisoformat(str(value)[:10])
+    except ValueError:
+        return None
+
+
+def _in_window(events: list[RightsEvent], window_days: int | None, as_of: date | None):
+    if not window_days:
+        return events
+    end = as_of or date.today()
+    start = end - timedelta(days=window_days)
+    kept = []
+    for e in events:
+        d = _parse_date(e.date)
+        if d is None or start <= d <= end:  # unparseable -> keep (conservative)
+            kept.append(e)
+    return kept
 
 
 def audit_rights(
@@ -67,24 +90,34 @@ def audit_rights(
     events: list[RightsEvent],
     max_event_rate: float = DEFAULT_MAX_EVENT_RATE,
     min_history: int = DEFAULT_MIN_HISTORY,
+    window_days: int | None = None,
+    as_of: date | None = None,
 ) -> RightsAuditReport:
-    """Audit each trusted source against the rights events on its admitted records.
+    """Audit each trusted source against the rights events on its records.
 
-    Only PASS (admitted) records are in scope - a record we already blocked is
-    not evidence about the proxy. A record counts as having a rights event when
-    an event names it directly, or names its whole source. A source with too few
-    admitted records is reported `unaudited` (a coverage gap, not a pass).
+    Scope is records that were *ever admitted* (PASS at least once) - including
+    ones a rights event later flipped to BLOCKED, since that event is the
+    strongest evidence, not a reason to drop it. A record counts as having an
+    event when an event names it directly or names its whole source. A source
+    with too few records is reported `unaudited` (a coverage gap, not a pass);
+    events that name neither a record nor a source are counted as
+    `unattributable` rather than silently dropped. With `window_days`, only
+    events within the trailing window (ending `as_of`/today) are considered, so
+    a source can recover and stale events stop alarming forever.
     """
+    windowed = _in_window(events, window_days, as_of)
+
     by_source: dict[str, list[str]] = {}
     for rec in store.all():
-        if rec.verdict is Verdict.PASS:
-            sid = rec.block.get("source_id")
+        if rec.ever_admitted:
+            sid = rec.block.get("source_id") or "<unknown>"
             by_source.setdefault(sid, []).append(rec.record_id)
 
-    event_record_ids = {e.record_id for e in events if e.record_id}
-    event_source_ids = {e.source_id for e in events if e.source_id}
+    event_record_ids = {e.record_id for e in windowed if e.record_id}
+    event_source_ids = {e.source_id for e in windowed if e.source_id}
+    unattributable = sum(1 for e in windowed if not e.record_id and not e.source_id)
 
-    report = RightsAuditReport()
+    report = RightsAuditReport(unattributable_events=unattributable)
     for sid, rids in sorted(by_source.items()):
         if len(rids) < min_history:
             report.unaudited.append(sid)
