@@ -26,6 +26,17 @@ from .provenance_store import ProvenanceStore
 DEFAULT_MAX_EVENT_RATE = ProvenanceAuditConfig().max_event_rate
 DEFAULT_MIN_HISTORY = ProvenanceAuditConfig().min_history
 
+# Severity weights by event kind: an upheld takedown/revocation is full weight;
+# an unproven complaint/dispute counts less. An unknown kind takes the moderate
+# default rather than being ignored.
+DEFAULT_KIND_WEIGHTS = {
+    "takedown": 1.0,
+    "revocation": 1.0,
+    "dispute": 0.5,
+    "complaint": 0.3,
+}
+DEFAULT_KIND_WEIGHT = 0.5
+
 
 @dataclass
 class RightsEvent:
@@ -74,6 +85,18 @@ def _parse_date(value: str) -> date | None:
         return None
 
 
+def _with_dependents(store: ProvenanceStore, record_id: str) -> set[str]:
+    """A record id plus all its transitive derivatives (forward lineage)."""
+    seen = {record_id}
+    frontier = [record_id]
+    while frontier:
+        for dep in store.dependents(frontier.pop()):
+            if dep not in seen:
+                seen.add(dep)
+                frontier.append(dep)
+    return seen
+
+
 def _in_window(events: list[RightsEvent], window_days: int | None, as_of: date | None):
     if not window_days:
         return events
@@ -95,22 +118,30 @@ def audit_rights(
     window_days: int | None = None,
     as_of: date | None = None,
     config: ProvenanceAuditConfig | None = None,
+    kind_weights: dict[str, float] | None = None,
 ) -> RightsAuditReport:
     """Audit each trusted source against the rights events on its records.
 
     Scope is records that were *ever admitted* (PASS at least once) - including
     ones a rights event later flipped to BLOCKED, since that event is the
-    strongest evidence, not a reason to drop it. A record counts as having an
-    event when an event names it directly or names its whole source. A source
-    with too few records is reported `unaudited` (a coverage gap, not a pass);
-    events that name neither a record nor a source are counted as
-    `unattributable` rather than silently dropped. With `window_days`, only
-    events within the trailing window (ending `as_of`/today) are considered, so
-    a source can recover and stale events stop alarming forever.
+    strongest evidence, not a reason to drop it.
+
+    A record's event weight is the strongest event touching it, where "touching"
+    means: an event names it directly, names a record it is *derived from*
+    (lineage back-tracing - a derivative cannot be cleaner than a struck-down
+    input), or names its whole source. Events are weighted by `kind` (a takedown
+    counts more than a complaint) so a high-noise source and an all-upheld source
+    are not treated alike; the source's rate is the mean weight over its records.
+
+    A source with too few records is reported `unaudited` (coverage gap, not a
+    pass); events naming neither a record nor a source are counted as
+    `unattributable`. With `window_days`, only events in the trailing window
+    (ending `as_of`/today) count, so a source can recover.
     """
     cfg = config or ProvenanceAuditConfig()
     max_event_rate = cfg.max_event_rate if max_event_rate is None else max_event_rate
     min_history = cfg.min_history if min_history is None else min_history
+    weights = {**DEFAULT_KIND_WEIGHTS, **(kind_weights or {})}
 
     windowed = _in_window(events, window_days, as_of)
 
@@ -120,9 +151,20 @@ def audit_rights(
             sid = rec.block.get("source_id") or "<unknown>"
             by_source.setdefault(sid, []).append(rec.record_id)
 
-    event_record_ids = {e.record_id for e in windowed if e.record_id}
-    event_source_ids = {e.source_id for e in windowed if e.source_id}
-    unattributable = sum(1 for e in windowed if not e.record_id and not e.source_id)
+    # Per-record / per-source event weight, propagating record events down the
+    # lineage (a struck record implicates its transitive derivatives).
+    record_weight: dict[str, float] = {}
+    source_weight: dict[str, float] = {}
+    unattributable = 0
+    for e in windowed:
+        w = weights.get(e.kind, DEFAULT_KIND_WEIGHT)
+        if e.record_id:
+            for rid in _with_dependents(store, e.record_id):
+                record_weight[rid] = max(record_weight.get(rid, 0.0), w)
+        if e.source_id:
+            source_weight[e.source_id] = max(source_weight.get(e.source_id, 0.0), w)
+        if not e.record_id and not e.source_id:
+            unattributable += 1
 
     report = RightsAuditReport(unattributable_events=unattributable)
     for sid, rids in sorted(by_source.items()):
@@ -130,8 +172,9 @@ def audit_rights(
             report.unaudited.append(sid)
             continue
         report.audited.append(sid)
-        flagged = sum(1 for r in rids if r in event_record_ids or sid in event_source_ids)
-        rate = flagged / len(rids)
+        per_record = [max(record_weight.get(r, 0.0), source_weight.get(sid, 0.0)) for r in rids]
+        flagged = sum(1 for w in per_record if w > 0)
+        rate = sum(per_record) / len(rids)
         if rate > max_event_rate:
             report.alarms.append(
                 RightsAlarm(sid, len(rids), flagged, round(rate, 3), max_event_rate)

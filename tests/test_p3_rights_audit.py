@@ -126,3 +126,28 @@ def test_no_crash_when_a_block_lacks_source_id():
     store.add(weird, ProvenanceResult("weird", Verdict.PASS, []))  # legacy/malformed
     report = audit_rights(store, [], min_history=3)  # must not raise on a None source
     assert "<unknown>" in report.unaudited
+
+
+def test_lineage_backtracing_implicates_derivatives():
+    # ingest-b records are all derived from one ingest-a ancestor. A takedown on
+    # the ancestor must implicate ingest-b's derivatives in ITS source audit.
+    store = ProvenanceStore()
+    anc = make_block("anc")  # ingest-a
+    store.add(anc, gate_provenance(anc, REGISTRY))
+    for i in range(6):
+        d = make_block(f"deriv-{i}", source_id="ingest-b", derived_from=["anc"])
+        store.add(d, gate_provenance(d, REGISTRY))
+    events = [RightsEvent("takedown", "2026-07-01", record_id="anc")]
+    report = audit_rights(store, events, max_event_rate=0.1, min_history=5)
+    subjects = {a.subject for a in report.alarms}
+    assert "ingest-b" in subjects  # derivatives implicated via lineage
+
+
+def test_event_kind_is_weighted():
+    store = admitted_store("ingest-a", 10)
+    # 2 of 10 events. As takedowns (weight 1.0) the rate is 0.2; as complaints
+    # (weight 0.3) it is 0.06 - below a 0.1 tolerance.
+    takedowns = [RightsEvent("takedown", "2026-07-01", record_id=f"ingest-a-{i}") for i in range(2)]
+    complaints = [RightsEvent("complaint", "2026-07-01", record_id=f"ingest-a-{i}") for i in range(2)]
+    assert audit_rights(store, takedowns, max_event_rate=0.1, min_history=5).alarms
+    assert audit_rights(store, complaints, max_event_rate=0.1, min_history=5).alarms == []
