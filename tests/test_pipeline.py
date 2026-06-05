@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from integrity_pipeline import gate, observe, audit_proxies, run_pipeline
+from integrity_pipeline import (
+    gate,
+    observe,
+    audit_proxies,
+    run_pipeline,
+    AuditConfig,
+    recall_at_threshold,
+    build_alignment_history,
+    reviews_overdue,
+)
 
 REGISTRY = Path(__file__).resolve().parents[1] / "proxy_registry.yaml"
 
@@ -139,6 +149,105 @@ def test_pipeline_headline_flags_proxy_drift():
     report = run_pipeline(cur, reference=ref, history=hist, registry_path=REGISTRY)
     assert report.integrity.passed
     assert "drifting" in report.headline
+
+
+# --- L3 audit config from the registry (#1: register the auditor's knobs) ---
+
+def test_audit_config_loaded_from_registry():
+    cfg = AuditConfig.from_registry(REGISTRY)
+    assert cfg.min_correlation == 0.3
+    assert cfg.max_green_target_gap == 0.2
+    assert cfg.min_history == 30
+
+
+def test_audit_config_falls_back_to_defaults(tmp_path):
+    # A registry with proxies but no audit_config block -> module defaults.
+    reg = tmp_path / "reg.yaml"
+    reg.write_text("proxies: []\n")
+    cfg = AuditConfig.from_registry(reg)
+    assert (cfg.min_correlation, cfg.max_green_target_gap, cfg.min_history) == (
+        0.3,
+        0.2,
+        30,
+    )
+
+
+def test_audit_uses_supplied_config_not_just_defaults():
+    # Goodhart data alarms under the registry config; a permissive config must
+    # suppress it - proving the auditor's thresholds are actually wired through.
+    hist = _history("null_rate_lt_2pct", n=100, aligned=False)
+    assert audit_proxies(REGISTRY, hist)  # registry/default config -> alarm
+    permissive = AuditConfig(min_correlation=-1.0, max_green_target_gap=2.0)
+    assert audit_proxies(REGISTRY, hist, config=permissive) == []
+
+
+# --- Computed true_metric (#2: verify alignment, don't stipulate it) --------
+
+def test_recall_at_threshold_is_computed_correctly():
+    labels = ["pos", "pos", "neg", "neg"]
+    scores = [0.9, 0.1, 0.2, 0.8]  # one of two positives clears 0.5 -> recall 0.5
+    assert recall_at_threshold(labels, scores, decision_threshold=0.5) == 0.5
+
+
+def test_recall_zero_when_no_positives():
+    assert recall_at_threshold(["neg", "neg"], [0.9, 0.9]) == 0.0
+
+
+def _scored_batch(n: int, recall_high: bool, seed: int) -> pd.DataFrame:
+    """A batch whose realised recall is controlled via the positives' scores."""
+    rng = np.random.default_rng(seed)
+    label = rng.choice(["pos", "neg"], n)
+    score = rng.uniform(0, 1, n)
+    pos = label == "pos"
+    score[pos] = (
+        rng.uniform(0.6, 1.0, pos.sum())  # cleared 0.5 -> recalled
+        if recall_high
+        else rng.uniform(0.0, 0.4, pos.sum())  # below 0.5 -> missed
+    )
+    return pd.DataFrame({"label": label, "score": score})
+
+
+def test_l3_audits_a_computed_metric_aligned():
+    # Proxy passing <-> high realised recall: a measured, aligned relationship.
+    batches = [
+        (_scored_batch(200, recall_high=(i % 2 == 0), seed=i), i % 2 == 0)
+        for i in range(40)
+    ]
+    hist = build_alignment_history(batches, "null_rate_lt_2pct", target_value=0.85)
+    # true_metric here is *computed* from labels+scores, not typed in.
+    assert hist["true_metric"].nunique() > 1
+    assert audit_proxies(REGISTRY, hist) == []
+
+
+def test_l3_audits_a_computed_metric_goodhart():
+    # Proxy always green, but computed recall is always far below target.
+    batches = [
+        (_scored_batch(200, recall_high=False, seed=i), True) for i in range(40)
+    ]
+    hist = build_alignment_history(batches, "null_rate_lt_2pct", target_value=0.85)
+    alarms = audit_proxies(REGISTRY, hist)
+    assert len(alarms) == 1
+    assert alarms[0].proxy_id == "null_rate_lt_2pct"
+
+
+# --- review_due enforcement (#3: make provenance expire and be enforced) ----
+
+def test_no_proxies_overdue_today():
+    # Enforcement gate: this goes red the day any review_due lapses, forcing a
+    # threshold to be re-justified or retired rather than silently trusted.
+    overdue = reviews_overdue(REGISTRY)
+    assert overdue == [], f"thresholds past review: {[str(o) for o in overdue]}"
+
+
+def test_reviews_overdue_detects_lapsed_thresholds():
+    # Far future: every proxy *and* every audit_config threshold is overdue.
+    overdue = reviews_overdue(REGISTRY, as_of=date(2027, 1, 1))
+    kinds = {o.kind for o in overdue}
+    ids = {o.item_id for o in overdue}
+    assert kinds == {"proxy", "audit_config"}
+    assert "null_rate_lt_2pct" in ids        # a proxy
+    assert "min_correlation" in ids          # an audit_config knob
+    assert all(o.days_overdue > 0 for o in overdue)
 
 
 if __name__ == "__main__":

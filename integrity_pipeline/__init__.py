@@ -14,7 +14,15 @@ what we think it means?"
 
 from .l1_integrity import gate, IntegrityResult
 from .l2_observation import observe, Observation
-from .l3_alignment import audit_proxies, AlignmentAlarm, load_registry
+from .l3_alignment import (
+    audit_proxies,
+    AlignmentAlarm,
+    AuditConfig,
+    load_registry,
+    read_registry_file,
+)
+from .objective import recall_at_threshold, build_alignment_history
+from .governance import reviews_overdue, OverdueReview
 from .pipeline import run_pipeline, PipelineReport
 
 __all__ = [
@@ -24,7 +32,13 @@ __all__ = [
     "Observation",
     "audit_proxies",
     "AlignmentAlarm",
+    "AuditConfig",
     "load_registry",
+    "read_registry_file",
+    "recall_at_threshold",
+    "build_alignment_history",
+    "reviews_overdue",
+    "OverdueReview",
     "run_pipeline",
     "PipelineReport",
 ]

@@ -44,3 +44,38 @@ proxies:
     set_by: "anise.damm"
     set_on: "2026-05-01"
     review_due: "2026-11-01"
+
+# --- L3's own audit thresholds -------------------------------------------
+#
+# Honesty clause. The layer that distrusts every threshold runs on thresholds
+# of its own (how weak a proxy-target correlation is "too weak", how big a
+# green-vs-target gap is "too big", how much history is "enough"). Registering
+# them here does not make them audited - nothing audits the auditor - but it
+# drags them out of being buried module constants and into the open, attributed
+# and review-bound like every other line. The proxy regress bottoms out in
+# human judgement; this is where it bottoms out, on the record.
+#
+# l3_alignment.AuditConfig.from_registry reads these; the module defaults are
+# only a fallback when the registry omits a value.
+audit_config:
+  min_correlation:
+    value: 0.3
+    stands_for: "a passing proxy still predicts the true objective"
+    calibrated_against: "weak-but-present association; below this the proxy is noise"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+  max_green_target_gap:
+    value: 0.2
+    stands_for: "green rate does not far exceed the rate the objective is actually met"
+    calibrated_against: "tolerable false-green margin before recalibration is forced"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+  min_history:
+    value: 30
+    stands_for: "enough outcomes have accrued for an audit to mean anything"
+    calibrated_against: "smallest sample giving a stable correlation estimate"
+    set_by: "anise.damm"
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"

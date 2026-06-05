@@ -25,9 +25,12 @@ except ImportError:  # pragma: no cover - yaml is in requirements
 
 # A proxy is "drifting" from its objective when passing it stops predicting
 # the true metric, or when it goes green while the objective is being missed.
-MIN_CORRELATION = 0.3
-MAX_GREEN_TARGET_GAP = 0.2
-MIN_HISTORY = 30  # need enough outcomes before an audit is meaningful
+# These are the auditor's *own* thresholds; they are registered (with
+# provenance) under `audit_config` in the registry and loaded via AuditConfig.
+# The values below are only the fallback when the registry omits one.
+DEFAULT_MIN_CORRELATION = 0.3
+DEFAULT_MAX_GREEN_TARGET_GAP = 0.2
+DEFAULT_MIN_HISTORY = 30  # need enough outcomes before an audit is meaningful
 
 
 @dataclass
@@ -39,15 +42,54 @@ class AlignmentAlarm:
     verdict: str
 
 
-def load_registry(path: str | Path) -> list[dict]:
-    """Load proxy_registry.yaml into a list of proxy records."""
+@dataclass
+class AuditConfig:
+    """L3's own thresholds - the knobs the auditor judges proxies by.
+
+    Loaded from the registry's `audit_config` block so the auditor's lines are
+    as explicit and attributed as the proxies it polices. Registering them does
+    not make them audited (nothing audits the auditor); it just stops them from
+    hiding as constants.
+    """
+
+    min_correlation: float = DEFAULT_MIN_CORRELATION
+    max_green_target_gap: float = DEFAULT_MAX_GREEN_TARGET_GAP
+    min_history: int = DEFAULT_MIN_HISTORY
+
+    @classmethod
+    def from_registry(cls, path: str | Path) -> "AuditConfig":
+        cfg = read_registry_file(path).get("audit_config") or {}
+
+        def _val(key: str, default):
+            entry = cfg.get(key)
+            return entry.get("value", default) if isinstance(entry, dict) else default
+
+        return cls(
+            min_correlation=float(_val("min_correlation", DEFAULT_MIN_CORRELATION)),
+            max_green_target_gap=float(
+                _val("max_green_target_gap", DEFAULT_MAX_GREEN_TARGET_GAP)
+            ),
+            min_history=int(_val("min_history", DEFAULT_MIN_HISTORY)),
+        )
+
+
+def read_registry_file(path: str | Path) -> dict:
+    """Read the whole registry YAML into a dict (proxies + audit_config)."""
     if yaml is None:
         raise RuntimeError("pyyaml is required to load the proxy registry")
-    data = yaml.safe_load(Path(path).read_text())
-    return data.get("proxies", []) if data else []
+    return yaml.safe_load(Path(path).read_text()) or {}
 
 
-def audit_proxies(registry_path: str | Path, history: pd.DataFrame) -> list[AlignmentAlarm]:
+def load_registry(path: str | Path) -> list[dict]:
+    """Load proxy_registry.yaml into a list of proxy records."""
+    return read_registry_file(path).get("proxies", [])
+
+
+def audit_proxies(
+    registry_path: str | Path,
+    history: pd.DataFrame,
+    config: AuditConfig | None = None,
+) -> list[AlignmentAlarm]:
     """Audit each registered proxy against ground-truth history.
 
     `history` columns:
@@ -55,13 +97,18 @@ def audit_proxies(registry_path: str | Path, history: pd.DataFrame) -> list[Alig
         proxy_passed - bool, did the proxy pass for that batch
         true_metric  - float, the realised value of the true objective
         target_value - float, the objective's pass line
+
+    `config` supplies the auditor's own thresholds; when omitted they are read
+    from the registry's `audit_config` block (falling back to module defaults).
     """
     registry = load_registry(registry_path)
+    if config is None:
+        config = AuditConfig.from_registry(registry_path)
     alarms: list[AlignmentAlarm] = []
 
     for proxy in registry:
         rows = history[history["proxy_id"] == proxy["id"]]
-        if len(rows) < MIN_HISTORY:
+        if len(rows) < config.min_history:
             continue
 
         passed = rows["proxy_passed"].astype(float)
@@ -75,7 +122,7 @@ def audit_proxies(registry_path: str | Path, history: pd.DataFrame) -> list[Alig
         target_rate = float((rows["true_metric"] >= rows["target_value"]).mean())
         gap = green_rate - target_rate
 
-        if corr < MIN_CORRELATION or gap > MAX_GREEN_TARGET_GAP:
+        if corr < config.min_correlation or gap > config.max_green_target_gap:
             alarms.append(
                 AlignmentAlarm(
                     proxy_id=proxy["id"],

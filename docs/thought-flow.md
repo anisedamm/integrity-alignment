@@ -62,6 +62,28 @@ The fix was not to re-run the proxy that lied, but to verify against the
 *actual* CI condition (running from outside the repo root) and to make the
 import robust via `pyproject.toml`.
 
+## 6. Closing the gaps the first cut left open
+
+The first version stated the right rules but left three honest holes. Each fix
+follows the same principle that produced the layers in the first place.
+
+- **The auditor ran on un-audited thresholds.** L3's own knobs
+  (`min_correlation`, `max_green_target_gap`, `min_history`) were buried
+  constants — exactly the "unattributed threshold is a liability" failure the
+  registry exists to prevent, committed by the layer built to prevent it. They
+  now live in the registry's `audit_config`, attributed and review-bound. This
+  does not make them *audited* — nothing audits the auditor — but it stops the
+  regress from hiding. It bottoms out in human judgement, in the open.
+- **Alignment was declared, not verified.** L3 audited against a `true_metric`
+  that a caller typed in — itself just another assertion. `objective.py` now
+  *computes* the realised objective (recall from labels + scores), so the audit
+  judges a measured value. That is the verify-don't-stipulate move applied to
+  the verifier's own input.
+- **Provenance was recorded but inert.** Every threshold carried a `review_due`
+  date that nothing enforced. A lapsed review is its own false green — a line
+  no one questions but everyone trusts. `governance.reviews_overdue` turns the
+  date into a gate: the suite (and CI) goes red the day a review expires.
+
 ## The through-line
 
 > A check is a proxy. A threshold is an authored approximation of "true",
