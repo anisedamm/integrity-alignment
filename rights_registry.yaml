@@ -19,18 +19,30 @@ grants:
     kind: authorization
     status: active
     expires_on: "2027-01-01"
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
 
   - id: consent-7
     kind: consent
     status: active
     expires_on: null
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
 
   - id: contract-revoked
     kind: authorization
     status: revoked
     expires_on: null
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
 
   - id: consent-expired
     kind: consent
     status: active
     expires_on: "2026-01-01"
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"

@@ -80,6 +80,48 @@ def reviews_overdue(
     return overdue
 
 
+def scan_registry_reviews(
+    registry_path: str | Path,
+    list_key: str,
+    kind: str,
+    as_of: date | None = None,
+) -> list[OverdueReview]:
+    """Overdue review_due entries under `list_key` in any registry file.
+
+    Generalises reviews_overdue beyond proxy_registry.yaml so the trusted-source
+    and rights registries get the same lapsed-review enforcement - their
+    review_due dates are otherwise recorded but inert.
+    """
+    as_of = as_of or date.today()
+    if not Path(registry_path).exists():
+        return []
+    data = read_registry_file(registry_path)
+    overdue: list[OverdueReview] = []
+    for entry in data.get(list_key, []):
+        if not isinstance(entry, dict) or "review_due" not in entry:
+            continue
+        due = _parse_date(entry["review_due"])
+        if due < as_of:
+            overdue.append(OverdueReview(entry.get("id", "?"), kind, due, (as_of - due).days))
+    return overdue
+
+
+def all_reviews_overdue(
+    proxy_registry_path: str | Path = "proxy_registry.yaml",
+    source_registry_path: str | Path = "trusted_source_registry.yaml",
+    rights_registry_path: str | Path = "rights_registry.yaml",
+    as_of: date | None = None,
+) -> list[OverdueReview]:
+    """Lapsed reviews across ALL three governed registries (proxy, source, rights)."""
+    as_of = as_of or date.today()
+    overdue: list[OverdueReview] = []
+    if Path(proxy_registry_path).exists():
+        overdue += reviews_overdue(proxy_registry_path, as_of)
+    overdue += scan_registry_reviews(source_registry_path, "sources", "source", as_of)
+    overdue += scan_registry_reviews(rights_registry_path, "grants", "grant", as_of)
+    return overdue
+
+
 def _threshold_matches(got, want) -> bool:
     """Compare a registry threshold to the L1 value, normalising list/tuple.
 

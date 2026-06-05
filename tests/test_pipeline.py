@@ -546,5 +546,56 @@ def test_pipeline_without_provenance_is_unchanged():
     assert report.integrity.passed
 
 
+# --- system-level: governance across registries + end-to-end spine ----------
+
+RIGHTS_REGISTRY = Path(__file__).resolve().parents[1] / "rights_registry.yaml"
+
+
+def test_all_reviews_overdue_covers_three_registries():
+    from integrity_pipeline import all_reviews_overdue
+
+    assert all_reviews_overdue(REGISTRY, SOURCE_REGISTRY, RIGHTS_REGISTRY) == []
+    overdue = all_reviews_overdue(
+        REGISTRY, SOURCE_REGISTRY, RIGHTS_REGISTRY, as_of=date(2027, 1, 1)
+    )
+    kinds = {o.kind for o in overdue}
+    assert {"proxy", "audit_config", "source", "grant"} <= kinds
+
+
+def test_end_to_end_ingest_store_resweep_audit():
+    # The keystone flow: ingest through run_pipeline (persisting identity to a
+    # store), then re-gate on revocation and audit rights over the same store.
+    from integrity_pipeline import (
+        ProvenanceStore,
+        resweep,
+        audit_rights,
+        RightsEvent,
+        load_source_registry,
+        Verdict,
+    )
+
+    store = ProvenanceStore()
+    for i in range(6):
+        run_pipeline(
+            make_batch(),
+            provenance=make_provenance(record_id=f"rec-{i}"),
+            source_registry_path=SOURCE_REGISTRY,
+            store=store,
+        )
+    assert len(store) == 6
+    assert all(r.verdict is Verdict.PASS for r in store.all())
+
+    # P3 audit over the store + takedown events surfaces drift.
+    events = [RightsEvent("takedown", "2026-07-01", record_id=f"rec-{i}") for i in range(3)]
+    audit = audit_rights(store, events, max_event_rate=0.1, min_history=5)
+    assert audit.alarms and audit.alarms[0].subject == "ingest-a"
+
+    # Revoking the source and re-sweeping flips every admitted record.
+    reg = load_source_registry(SOURCE_REGISTRY)
+    reg["ingest-a"] = {**reg["ingest-a"], "status": "revoked"}
+    sweep = resweep(store, reg)
+    assert len(sweep.revoked) == 6
+
+
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-v"]))

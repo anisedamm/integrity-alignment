@@ -40,6 +40,7 @@ from .p1_provenance import (
     RefStatus,
     default_resolve_ref,
 )
+from .provenance_store import ProvenanceStore
 
 
 @dataclass
@@ -125,6 +126,7 @@ def run_pipeline(
     source_registry_path: str | Path = "trusted_source_registry.yaml",
     block_on_p1: bool = True,
     resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
+    store: ProvenanceStore | None = None,
 ) -> PipelineReport:
     """Run P1 then the three layers in order, then check registry governance.
 
@@ -143,6 +145,15 @@ def run_pipeline(
     # P1 - provenance, before anything else.
     if provenance is not None:
         report.provenance = _gate_provenance_stage(provenance, source_registry_path, resolve_ref)
+        # Persist identity so the spine (re-gating sweep, P3) has something to
+        # stand on - ingestion is no longer a one-shot that forgets the record.
+        if store is not None:
+            blocks = provenance if isinstance(provenance, list) else [provenance]
+            for b, res in zip(blocks, report.provenance.results):
+                try:
+                    store.add(b, res)
+                except ValueError:
+                    pass  # no record_id -> cannot persist this one
         if not report.provenance.admits_all and block_on_p1:
             return report
 
