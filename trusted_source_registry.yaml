@@ -43,6 +43,19 @@ sources:
     set_on: "2026-05-01"
     review_due: "2026-11-01"
 
+  - id: internal-derived
+    name: Internal derivation output (new knowledge built on cleared inputs)
+    access_class: public
+    permitted_methods: [internal]
+    permitted_licenses: [proprietary, CC-BY-4.0]
+    requires_consent: false
+    authenticity_scheme: hmac-sha256
+    key: derived-secret   # demo shared secret; a real deployment uses managed keys
+    status: active
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
   - id: partner-feed-x
     name: Partner feed X
     access_class: restricted

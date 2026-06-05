@@ -217,6 +217,19 @@ the D4 re-classification exception) are tracked in the per-layer specs and
 [`information-integrity-thought-flow.md`](information-integrity-thought-flow.md)
 §7.
 
+## 9. The affirmative half — information expansion
+
+Everything above is a gate that says *no* to misuse. The system is only honest
+if it also says *yes* to legitimate growth: it protects original knowledge and
+the rights around pre-existing knowledge, but it **does not hinder the
+development of new knowledge.** Theories and frameworks can be built on cleared,
+attributed, properly-licensed inputs; the result is admitted and is itself
+protected. This is specified in
+[`information-expansion.md`](information-expansion.md) and made concrete by
+`expansion.derive_provenance` (new work inherits its inputs' clearance, records
+lineage, must acknowledge what it built on, and gets its own protected identity).
+Integrity is a floor under knowledge, not a ceiling on it.
+
 ## The through-line
 
 > Classical integrity asks *is the data correct?* This expansion asks *did we

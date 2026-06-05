@@ -41,6 +41,7 @@ from .provenance_store import (
     SweepChange,
 )
 from .quarantine import Quarantine, QuarantinedRecord
+from .expansion import derive_provenance
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -95,6 +96,7 @@ __all__ = [
     "SweepChange",
     "Quarantine",
     "QuarantinedRecord",
+    "derive_provenance",
     "observe",
     "Observation",
     "audit_proxies",
