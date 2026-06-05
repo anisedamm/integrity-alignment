@@ -33,8 +33,13 @@ DEFAULT_SHINGLE = 3
 SIMILARITY_HIGH = 0.3  # proxy: containment at/above this is "high overlap"
 ACK_HIGH = 0.5         # proxy: this share of overlap acknowledged is "acknowledged"
 
-_WORD = re.compile(r"[a-z0-9]+")
-_QUOTED = re.compile(r'"([^"]*)"' + r"|'([^']*)'")
+# Unicode-aware word tokens (letters/digits, accents included), minus underscore.
+_WORD = re.compile(r"[^\W_]+", re.UNICODE)
+# Quotation = paired double quotes (straight or curly) or paired curly singles.
+# Straight single quotes are deliberately NOT treated as quotation: apostrophes
+# in contractions ("don't", "it's") would otherwise bracket a whole phrase as
+# "quoted" and inflate acknowledged_fraction, masking unacknowledged copying.
+_QUOTED = re.compile(r'"([^"]*)"|“([^”]*)”|‘([^’]*)’')
 
 
 def _tokens(text: str) -> list[str]:
@@ -50,7 +55,7 @@ def _shingles(tokens: list[str], n: int) -> set[str]:
 
 
 def _quoted_text(text: str) -> str:
-    return " ".join(a or b for a, b in _QUOTED.findall(str(text)))
+    return " ".join(g for groups in _QUOTED.findall(str(text)) for g in groups if g)
 
 
 @dataclass
@@ -66,6 +71,7 @@ class OriginalityObservation:
     originality_estimate: float = 1.0
     category_hint: str = "likely original"
     overlap_spans: list[str] = field(default_factory=list)
+    corpus_version: str | None = None  # which corpus snapshot this was observed against
 
     @property
     def needs_review(self) -> bool:
@@ -92,20 +98,34 @@ def observe_originality(
     similarity_high: float = SIMILARITY_HIGH,
     ack_high: float = ACK_HIGH,
     semantic_scorer: Callable[[str, str], float] | None = None,
+    corpus_version: str | None = None,
 ) -> OriginalityObservation:
     """Describe `text`'s overlap with `corpus`. Emits, never gates.
 
     Lexical similarity is word n-gram *containment* (share of the text's shingles
     found in a source). `semantic_scorer(text, doc) -> [0,1]`, when supplied,
-    adds a paraphrase signal. The result is a description plus an advisory
-    `category_hint`; nothing here blocks.
+    adds a paraphrase signal (without it, the "expanded from prior" category is
+    unreachable - P2 will not claim a paraphrase it cannot measure). The result
+    is a description plus an advisory `category_hint`; nothing here blocks.
+
+    Known limits (see docs/p2-originality-observation.md): containment is
+    whole-text, so a small verbatim passage inside a long document scores low
+    (partial-copy recall); `overlap_spans` are n-grams, not positional; the
+    corpus is assumed to have cleared P1; thresholds should be registered proxies.
     """
-    items = list(corpus.items() if isinstance(corpus, dict) else corpus)
-    text_shingles = _shingles(_tokens(text), n)
+    items = [
+        (sid, doc)
+        for sid, doc in (corpus.items() if isinstance(corpus, dict) else corpus)
+        if isinstance(doc, str)
+    ]
+    text_shingles = _shingles(_tokens(text), n) if isinstance(text, str) else set()
 
     if not text_shingles:
         return OriginalityObservation(
-            n_shingles=0, max_similarity=0.0, category_hint="insufficient text to compare"
+            n_shingles=0,
+            max_similarity=0.0,
+            category_hint="insufficient text to compare",
+            corpus_version=corpus_version,
         )
 
     best_overlap: set[str] = set()
@@ -137,4 +157,5 @@ def observe_originality(
         originality_estimate=round(1.0 - best_score, 3),
         category_hint=_category_hint(best_score, sem, ack, similarity_high, ack_high),
         overlap_spans=sorted(best_overlap)[:10],
+        corpus_version=corpus_version,
     )

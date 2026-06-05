@@ -110,6 +110,15 @@ question.
   like all the others, and audited by P3.
 - **`category_hint` is advisory.** It biases a human's attention; it does not
   replace the human.
+- **Quotation detection is paired double/curly quotes only.** Straight single
+  quotes are *not* treated as quotation, because apostrophes in contractions
+  ("it's", "don't") would otherwise bracket whole phrases as "quoted" and
+  inflate `acknowledged_fraction` — masking copying. The trade is that a rare
+  single-quoted citation reads as unacknowledged; richer reference detection
+  (footnotes, "(Author, year)", blockquotes) is future work.
+- **Whole-text containment misses small partial copies.** A short verbatim
+  passage inside a long original document scores low overall; passage/sliding-
+  window similarity is the expansion that catches it.
 - **`acknowledged_fraction` is itself a proxy, not a clean measurement.**
   Detecting whether overlap sits inside a quote/citation is noisy (varied
   styles, distant citations) and *undefined for non-prose/tabular data*. Since

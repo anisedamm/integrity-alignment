@@ -69,3 +69,37 @@ def test_observation_carries_no_verdict():
     obs = observe_originality(CORPUS["src-A"], CORPUS)
     assert not hasattr(obs, "passed")
     assert not hasattr(obs, "verdict")
+
+
+def test_contraction_apostrophes_do_not_count_as_acknowledgement():
+    # Regression: apostrophes in contractions must NOT be read as quotation, or
+    # a verbatim unquoted copy is silently cleared as an acknowledged reference.
+    doc = "it's the quick brown fox that's jumping over a very lazy dog today"
+    obs = observe_originality(doc, {"src": doc})  # verbatim, unquoted, contractions
+    assert obs.max_similarity == 1.0
+    assert obs.acknowledged_fraction == 0.0
+    assert "unacknowledged" in obs.category_hint
+    assert obs.needs_review
+
+
+def test_curly_quoted_copy_reads_as_reference():
+    # Smart/curly quotes must be recognised as quotation.
+    obs = observe_originality("“" + CORPUS["src-A"] + "”", CORPUS)
+    assert obs.acknowledged_fraction == 1.0
+    assert obs.category_hint == "likely reference (acknowledged)"
+
+
+def test_none_text_is_insufficient_not_content():
+    # Regression: None must not stringify into a 'none' token treated as content.
+    obs = observe_originality(None, CORPUS)
+    assert obs.category_hint == "insufficient text to compare"
+
+
+def test_non_string_corpus_docs_are_skipped():
+    obs = observe_originality(CORPUS["src-A"], {"good": CORPUS["src-A"], "bad": None})
+    assert obs.matched_sources == ["good"]  # None doc skipped, no crash
+
+
+def test_corpus_version_is_recorded():
+    obs = observe_originality(CORPUS["src-A"], CORPUS, corpus_version="2026-06")
+    assert obs.corpus_version == "2026-06"
