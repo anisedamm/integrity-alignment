@@ -102,6 +102,7 @@ contract as its R1 counterpart.
   Compare content against a supplied reference corpus; emit similarity scores
   and the locations of overlap as a *description*. It surfaces "where the
   surprises live"; a human or downstream policy decides what the overlap means.
+  Detailed design: [`p2-originality-observation.md`](p2-originality-observation.md).
 
 - **P3 — Rights alignment audit** *(watches a proxy, like L3).* Treat
   "license/consent present" as a **proxy** for "we actually have the right to
@@ -110,6 +111,7 @@ contract as its R1 counterpart.
   back-test the gap between the proxy and the real objective — because a green
   "license present" can still sit on top of a missed right (consent revoked,
   license misapplied). Same anti-Goodhart suspicion, new objective.
+  Detailed design: [`p3-rights-alignment-audit.md`](p3-rights-alignment-audit.md).
 
 This keeps the expansion faithful to the project's spine: **gate the checkable,
 describe the fuzzy, distrust the proxy.**
