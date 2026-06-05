@@ -46,12 +46,22 @@ acknowledgment of them, it mints a provenance block for the **new** work that
   and protection**, exactly like any original record;
 - records `derived_from` lineage to its parents — so the building-on is honest
   and traceable, not hidden;
-- requires `attribution` when it has parents — you must acknowledge what you
-  expanded from (the protected avenue), and
-- inherits the **most-restrictive** access class of its inputs — see §4.
+- requires `attribution` that **names every parent** — you must acknowledge what
+  you expanded from (the protected avenue), not merely say *something*;
+- refuses **un-cleared parents** — a parent must be admitted (a stored record
+  that ever passed, or a block that gates PASS now); you cannot build on blocked
+  or un-gated inputs, and
+- inherits its inputs' protection **most-restrictive-wins**: the strictest
+  access class, and the **consent and authorization obligations** any parent
+  carried travel to the derivative — see §4.
 
 The result passes P1 like any rightfully-sourced record. The theory you develop
 is admitted, and the moment it is, it is itself integrity-protected.
+
+> *Enforced today:* parent clearance, attribution-covers-parents, strictest
+> access class, and consent/authorization inheritance. *Tracked as future
+> depth:* a full license lattice (today the derivative inherits a shared parent
+> license or defaults conservatively) and a `jurisdiction` field.
 
 ## 4. Most-restrictive-wins is not a brake — it is what *lets* you build
 
@@ -66,7 +76,10 @@ the rights status, not a veto on the work.
 
 This is also the anti-laundering rule from P1's D4, seen from the constructive
 side: you cannot *strip* protection by deriving, but you are entirely free to
-*add* knowledge on top of it.
+*add* knowledge on top of it. Concretely, the obligations travel — a derivative
+of consent-bound data must itself carry consent, and a derivative that inherits
+a non-public access class must carry authorization — so deriving cannot be used
+to wash an obligation away, only to build something new that keeps it.
 
 ## 5. Originality (P2) distinguishes, it does not forbid
 

@@ -6,59 +6,107 @@ cleared parent records. The new work
 
   - gets its own fresh record_id (its own identity and protection),
   - records derived_from lineage (the building-on is honest and traceable),
-  - must acknowledge its parents via `attribution` (the protected avenue), and
-  - inherits the most-restrictive access class of its inputs (you cannot strip
-    protection by deriving, but you are free to add knowledge on top of it).
+  - must acknowledge *every* parent via `attribution` (the protected avenue), and
+  - inherits its inputs' protection most-restrictive-wins: the strictest access
+    class, and the consent / authorization obligations any parent carried.
 
-The result gates through P1 like any rightfully-sourced record. Building on
-protected knowledge is admitted; what you build is itself protected.
+You cannot strip protection by deriving - parents must be cleared, and their
+obligations travel to the derivative - but you are entirely free to add knowledge
+on top of it. The result gates through P1 like any rightfully-sourced record.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from .p1_provenance import hmac_signature
+from .p1_provenance import (
+    Verdict,
+    gate_provenance,
+    hmac_signature,
+    _absent,
+)
 from .provenance_store import StoredRecord
 
 # Strictness order for most-restrictive-wins composition.
 _ACCESS_ORDER = {"public": 0, "restricted": 1, "private": 2}
+_NON_PUBLIC = {"restricted", "private"}
+
+
+def _cleared_block(parent, registry) -> dict:
+    """Return a parent's block, refusing any parent that is not cleared.
+
+    A StoredRecord must have been admitted (ever_admitted); a raw block is gated
+    here and must PASS. Deriving from an un-cleared input is laundering, so it is
+    rejected rather than silently built upon.
+    """
+    if isinstance(parent, StoredRecord):
+        if not parent.ever_admitted:
+            raise ValueError(f"cannot derive from a non-admitted parent: {parent.record_id!r}")
+        return parent.block
+    if isinstance(parent, dict):
+        result = gate_provenance(parent, registry)
+        if result.verdict is not Verdict.PASS:
+            raise ValueError(
+                f"cannot derive from an uncleared parent {parent.get('record_id')!r}: {result.reasons}"
+            )
+        return parent
+    raise TypeError("parents must be provenance blocks or StoredRecords")
 
 
 def derive_provenance(
     parents,
     *,
+    registry: dict[str, dict],
     record_id: str,
     source_id: str,
     integrity_digest: str,
-    attribution,
-    license: str = "proprietary",
+    attribution=None,
+    license: str | None = None,
     acquisition_method: str = "internal",
     authorization_ref: str = "n/a",
     consent_ref: str = "n/a",
     acquired_at: str | None = None,
-    key: str | None = None,
 ) -> dict:
     """Build a provenance block for a new work derived from cleared parents.
 
-    `parents` are provenance blocks or StoredRecords (assumed already cleared by
-    P1). `attribution` is the acknowledgement of the prior work and is required
-    whenever there are parents - you must name what you built on. Pass `key` to
-    sign the block under the deriving source's authenticity scheme.
+    `parents` are provenance blocks or StoredRecords; each must be cleared (a
+    block is gated against `registry` and must PASS; a StoredRecord must be
+    ever_admitted). `attribution` must name every parent (defaults to the parent
+    record_ids). Obligations inherit most-restrictive-wins; the block is signed
+    with the deriving source's key when the registry holds one.
     """
-    parent_blocks = [p.block if isinstance(p, StoredRecord) else p for p in parents]
-    attribution = [attribution] if isinstance(attribution, str) else list(attribution)
-    if parent_blocks and not attribution:
-        raise ValueError(
-            "a derived work must acknowledge the prior work it builds on (attribution)"
-        )
+    parent_blocks = [_cleared_block(p, registry) for p in parents]
+    parent_ids = [pb.get("record_id") for pb in parent_blocks]
 
-    # Most-restrictive-wins: the derivative is at least as protected as its inputs.
+    # Attribution must acknowledge every parent - not just be non-empty.
+    if attribution is None:
+        attribution = list(parent_ids)
+    else:
+        attribution = [attribution] if isinstance(attribution, str) else list(attribution)
+    missing = [pid for pid in parent_ids if pid not in attribution]
+    if missing:
+        raise ValueError(f"attribution must acknowledge every parent; missing {missing}")
+
+    # Most-restrictive access class (a missing parent field fails closed: private).
     access = "public"
     for pb in parent_blocks:
-        a = pb.get("access_class", "public")
+        a = pb.get("access_class") or "private"
         if _ACCESS_ORDER.get(a, 2) > _ACCESS_ORDER.get(access, 0):
             access = a
+
+    # Obligations travel: a derivative of consent-bound data must carry consent,
+    # and any non-public derivative needs authorization. You cannot drop these by
+    # deriving.
+    if any(not _absent(pb.get("consent_ref")) for pb in parent_blocks) and _absent(consent_ref):
+        raise ValueError("a derivative of consent-bound data must carry consent (consent_ref)")
+    if access in _NON_PUBLIC and _absent(authorization_ref):
+        raise ValueError(f"a {access} derivative requires authorization_ref")
+
+    # License inherits when not explicitly set (shared parent license, else
+    # proprietary as the conservative default; a full license lattice is future).
+    if license is None:
+        parent_licenses = {pb.get("license") for pb in parent_blocks if pb.get("license")}
+        license = parent_licenses.pop() if len(parent_licenses) == 1 else "proprietary"
 
     block = {
         "record_id": record_id,
@@ -70,9 +118,14 @@ def derive_provenance(
         "consent_ref": consent_ref,
         "acquired_at": acquired_at or datetime.now(timezone.utc).isoformat(),
         "integrity_digest": integrity_digest,
-        "derived_from": [pb.get("record_id") for pb in parent_blocks],
+        "derived_from": parent_ids,
         "attribution": attribution,
         "provenance_signature": "",
     }
-    block["provenance_signature"] = hmac_signature(block, key) if key is not None else "sig:derived"
+
+    # Sign with the deriving source's key when it has one; otherwise leave an
+    # unsigned marker - a source with a real scheme will then fail authenticity
+    # (fail-closed), never a fabricated-but-accepted signature.
+    key = (registry.get(source_id) or {}).get("key")
+    block["provenance_signature"] = hmac_signature(block, key) if key else "unsigned"
     return block
