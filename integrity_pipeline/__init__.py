@@ -43,6 +43,7 @@ from .provenance_store import (
 from .quarantine import Quarantine, QuarantinedRecord
 from .expansion import derive_provenance
 from .licenses import compose_license
+from .governance_sweep import governance_sweep, GovernanceSweepReport
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -99,6 +100,8 @@ __all__ = [
     "QuarantinedRecord",
     "derive_provenance",
     "compose_license",
+    "governance_sweep",
+    "GovernanceSweepReport",
     "observe",
     "Observation",
     "audit_proxies",
