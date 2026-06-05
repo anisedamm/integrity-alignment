@@ -1,0 +1,68 @@
+# Trusted-source registry (P1).
+#
+# The allow-list the provenance gate checks against. It is itself a proxy
+# registry: "this source is trusted" stands for "we hold the right to use what
+# comes from it", and that can lapse - so every entry carries provenance and a
+# review_due, and `status` can revoke a source (which re-gates previously
+# admitted records on the next sweep, because the gate is a pure function of
+# the block plus this registry).
+#
+# Per-source fields:
+#   id                  matches a record's source_id
+#   name                human label
+#   access_class        public | restricted | private (cross-checked vs the record's claim)
+#   permitted_methods   acquisition_methods allowed for this source
+#   permitted_licenses  licenses valid for content from this source
+#   requires_consent    whether records carry personal data needing consent
+#   authenticity_scheme how to verify the signed provenance block (none = unverified)
+#   status              active | suspended | revoked
+#   set_by / set_on / review_due   provenance of the entry (governed like proxy_registry.yaml)
+
+sources:
+  - id: ingest-a
+    name: Internal ingestion A
+    access_class: public
+    permitted_methods: [internal, licensed_api]
+    permitted_licenses: [proprietary, CC-BY-4.0]
+    requires_consent: false
+    authenticity_scheme: none
+    status: active
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
+  - id: partner-feed-x
+    name: Partner feed X
+    access_class: restricted
+    permitted_methods: [partner_feed]
+    permitted_licenses: [proprietary]
+    requires_consent: true
+    authenticity_scheme: ed25519
+    status: active
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
+  - id: partner-unsigned
+    name: Restricted source with no authenticity scheme
+    access_class: restricted
+    permitted_methods: [partner_feed]
+    permitted_licenses: [proprietary]
+    requires_consent: false
+    authenticity_scheme: none
+    status: active
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"
+
+  - id: legacy-crawl
+    name: Decommissioned public crawl
+    access_class: public
+    permitted_methods: [public_crawl]
+    permitted_licenses: [CC-BY-4.0]
+    requires_consent: false
+    authenticity_scheme: none
+    status: revoked
+    set_by: anise.damm
+    set_on: "2026-05-01"
+    review_due: "2026-11-01"

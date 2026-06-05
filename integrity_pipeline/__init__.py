@@ -13,6 +13,14 @@ what we think it means?"
 """
 
 from .l1_integrity import gate, IntegrityResult, PROXY_THRESHOLDS
+from .p1_provenance import (
+    gate_provenance,
+    gate_batch,
+    Verdict,
+    ProvenanceResult,
+    BatchProvenanceReport,
+    load_source_registry,
+)
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -36,6 +44,12 @@ __all__ = [
     "gate",
     "IntegrityResult",
     "PROXY_THRESHOLDS",
+    "gate_provenance",
+    "gate_batch",
+    "Verdict",
+    "ProvenanceResult",
+    "BatchProvenanceReport",
+    "load_source_registry",
     "observe",
     "Observation",
     "audit_proxies",
