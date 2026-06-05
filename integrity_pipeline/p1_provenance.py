@@ -153,6 +153,40 @@ def default_verify_signature(block: dict, source_entry: dict) -> bool | None:
     return False  # unknown scheme -> cannot verify -> fail closed
 
 
+class RefStatus(str, Enum):
+    ACTIVE = "active"
+    REVOKED = "revoked"
+    EXPIRED = "expired"
+    UNKNOWN = "unknown"
+
+
+def default_resolve_ref(ref: str) -> RefStatus:
+    """Stub resolver: treats any present reference as active.
+
+    A real deployment injects a resolver backed by its rights/consent system
+    (see integrity_pipeline.rights.make_registry_resolver) so that revoked or
+    expired references are actually detected. Until then this is presence-only:
+    a stale authorization that is merely *present* is not caught.
+    """
+    return RefStatus.ACTIVE
+
+
+def _classify_ref(
+    kind: str,
+    ref: str,
+    resolve_ref: "Callable[[str], RefStatus]",
+    blocked: list[str],
+    unverifiable: list[str],
+) -> None:
+    """Resolve a reference and route it: revoked/expired -> blocked, unknown ->
+    unverifiable (the resolver could not answer; that is not innocence)."""
+    status = resolve_ref(ref)
+    if status in (RefStatus.REVOKED, RefStatus.EXPIRED):
+        blocked.append(f"{kind} {ref!r} is {status.value}")
+    elif status is RefStatus.UNKNOWN:
+        unverifiable.append(f"{kind} {ref!r} could not be resolved")
+
+
 def load_source_registry(path: str | Path) -> dict[str, dict]:
     """Load the trusted-source registry into a {source_id: entry} map.
 
@@ -178,11 +212,15 @@ def gate_provenance(
     block: dict,
     registry: dict[str, dict],
     verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
+    resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
 ) -> ProvenanceResult:
     """Gate one provenance block against the trusted-source registry.
 
-    Pure: the verdict depends only on the block and the registry passed in, so
-    re-running after the registry changes re-gates the record.
+    Pure: the verdict depends only on the block, the registry, and the injected
+    verifier/resolver, so re-running after any of them changes re-gates the
+    record. `resolve_ref` turns a present authorization/consent reference into a
+    status (active/revoked/expired/unknown); the default treats any present ref
+    as active (presence-only) - inject a real resolver to detect stale grants.
     """
     # 0. The block must be a mapping at all.
     if not isinstance(block, dict):
@@ -222,39 +260,54 @@ def gate_provenance(
     if src is None:
         return ProvenanceResult(record_id, Verdict.BLOCKED, [f"unknown source: {block['source_id']!r}"])
 
-    # From here, collect every disqualifying reason; any -> BLOCKED.
-    reasons: list[str] = []
+    # Collect disqualifying (BLOCKED) and unanswerable (UNVERIFIABLE) reasons.
+    blocked: list[str] = []
+    unverifiable: list[str] = []
 
     if src.get("status") != "active":
-        reasons.append(f"source not active (status={src.get('status')!r})")
+        blocked.append(f"source not active (status={src.get('status')!r})")
 
     if src.get("access_class") != access:
-        reasons.append(f"access_class claim {access!r} != registry {src.get('access_class')!r}")
+        blocked.append(f"access_class claim {access!r} != registry {src.get('access_class')!r}")
 
-    if access in NON_PUBLIC and _absent(block.get("authorization_ref")):
-        reasons.append(f"{access} source used without authorization_ref")
+    # Non-public sources need an authorization that is present AND resolves active.
+    if access in NON_PUBLIC:
+        auth = block.get("authorization_ref")
+        if _absent(auth):
+            blocked.append(f"{access} source used without authorization_ref")
+        else:
+            _classify_ref("authorization", auth, resolve_ref, blocked, unverifiable)
 
     if block["acquisition_method"] not in src.get("permitted_methods", []):
-        reasons.append(f"acquisition_method {block['acquisition_method']!r} not permitted for source")
+        blocked.append(f"acquisition_method {block['acquisition_method']!r} not permitted for source")
 
     if str(block["license"]).strip().lower() == "none" or block["license"] not in src.get(
         "permitted_licenses", []
     ):
-        reasons.append(f"license {block['license']!r} not permitted for source")
+        blocked.append(f"license {block['license']!r} not permitted for source")
 
-    if src.get("requires_consent") and _absent(block.get("consent_ref")):
-        reasons.append("consent required but consent_ref absent")
+    # Consent, when required, must be present AND resolve active.
+    if src.get("requires_consent"):
+        consent = block.get("consent_ref")
+        if _absent(consent):
+            blocked.append("consent required but consent_ref absent")
+        else:
+            _classify_ref("consent", consent, resolve_ref, blocked, unverifiable)
 
     verified = verify_signature(block, src)
     if verified is False:
-        reasons.append("authenticity verification failed")
+        blocked.append("authenticity verification failed")
     elif verified is None and access in NON_PUBLIC:
         # An unverifiable origin is tolerable for public data, not for
         # restricted/private content where the cost of a forged origin is high.
-        reasons.append(f"{access} source requires verified authenticity (none offered)")
+        blocked.append(f"{access} source requires verified authenticity (none offered)")
 
-    verdict = Verdict.BLOCKED if reasons else Verdict.PASS
-    return ProvenanceResult(record_id, verdict, reasons)
+    # BLOCKED (affirmatively disallowed) outranks UNVERIFIABLE (unanswerable).
+    if blocked:
+        return ProvenanceResult(record_id, Verdict.BLOCKED, blocked + unverifiable)
+    if unverifiable:
+        return ProvenanceResult(record_id, Verdict.UNVERIFIABLE, unverifiable)
+    return ProvenanceResult(record_id, Verdict.PASS, [])
 
 
 @dataclass
@@ -296,6 +349,7 @@ def gate_batch(
     blocks: list[dict],
     registry: dict[str, dict],
     verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
+    resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
 ) -> BatchProvenanceReport:
     """Gate a batch of provenance blocks; admits none silently, isolates errors.
 
@@ -305,7 +359,7 @@ def gate_batch(
     results: list[ProvenanceResult] = []
     for b in blocks:
         try:
-            results.append(gate_provenance(b, registry, verify_signature))
+            results.append(gate_provenance(b, registry, verify_signature, resolve_ref))
         except Exception as exc:  # defensive: one bad record never sinks the batch
             rid = b.get("record_id") if isinstance(b, dict) else None
             results.append(

@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+from typing import Callable
 
 import pandas as pd
 
@@ -36,6 +37,8 @@ from .p1_provenance import (
     BatchProvenanceReport,
     ProvenanceResult,
     Verdict,
+    RefStatus,
+    default_resolve_ref,
 )
 
 
@@ -91,11 +94,12 @@ class PipelineReport:
 def _gate_provenance_stage(
     provenance: dict | list[dict],
     source_registry_path: str | Path,
+    resolve_ref: Callable[[str], RefStatus],
 ) -> BatchProvenanceReport:
     """Run P1 over the batch's provenance block(s), failing closed."""
     blocks = provenance if isinstance(provenance, list) else [provenance]
     if Path(source_registry_path).exists():
-        return gate_batch(blocks, load_source_registry(source_registry_path))
+        return gate_batch(blocks, load_source_registry(source_registry_path), resolve_ref=resolve_ref)
     # No registry to verify against -> we cannot establish a right to use the
     # data, so it is UNVERIFIABLE, never admitted (fail closed, not open).
     return BatchProvenanceReport(
@@ -120,6 +124,7 @@ def run_pipeline(
     provenance: dict | list[dict] | None = None,
     source_registry_path: str | Path = "trusted_source_registry.yaml",
     block_on_p1: bool = True,
+    resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
 ) -> PipelineReport:
     """Run P1 then the three layers in order, then check registry governance.
 
@@ -137,7 +142,7 @@ def run_pipeline(
 
     # P1 - provenance, before anything else.
     if provenance is not None:
-        report.provenance = _gate_provenance_stage(provenance, source_registry_path)
+        report.provenance = _gate_provenance_stage(provenance, source_registry_path, resolve_ref)
         if not report.provenance.admits_all and block_on_p1:
             return report
 

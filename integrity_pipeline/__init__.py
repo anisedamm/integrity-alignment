@@ -21,7 +21,10 @@ from .p1_provenance import (
     BatchProvenanceReport,
     load_source_registry,
     hmac_signature,
+    RefStatus,
+    default_resolve_ref,
 )
+from .rights import load_rights_registry, make_registry_resolver
 from .provenance_store import (
     ProvenanceStore,
     StoredRecord,
@@ -59,6 +62,10 @@ __all__ = [
     "BatchProvenanceReport",
     "load_source_registry",
     "hmac_signature",
+    "RefStatus",
+    "default_resolve_ref",
+    "load_rights_registry",
+    "make_registry_resolver",
     "ProvenanceStore",
     "StoredRecord",
     "resweep",

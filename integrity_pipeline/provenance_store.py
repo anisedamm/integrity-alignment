@@ -30,9 +30,11 @@ from typing import Callable
 
 from .p1_provenance import (
     Verdict,
+    RefStatus,
     ProvenanceResult,
     gate_provenance,
     default_verify_signature,
+    default_resolve_ref,
 )
 
 
@@ -125,20 +127,22 @@ def resweep(
     store: ProvenanceStore,
     registry: dict[str, dict],
     verify_signature: Callable[[dict, dict], "bool | None"] = default_verify_signature,
+    resolve_ref: Callable[[str], RefStatus] = default_resolve_ref,
     propagate_taint: bool = True,
 ) -> SweepReport:
-    """Re-gate every stored record against the current registry.
+    """Re-gate every stored record against the current registry and rights.
 
     Returns the verdict changes since each record was last evaluated. A source
-    revoked in `registry` flips its records PASS -> BLOCKED; with
-    `propagate_taint`, records derived from a now-revoked record are revoked too
-    (transitively along `derived_from`). The store is updated in place.
+    revoked in `registry`, or an authorization/consent revoked or expired per
+    `resolve_ref`, flips its records PASS -> BLOCKED; with `propagate_taint`,
+    records derived from a now-revoked record are revoked too (transitively
+    along `derived_from`). The store is updated in place.
     """
     changes: list[SweepChange] = []
 
-    # 1. Re-gate each stored block against the live registry.
+    # 1. Re-gate each stored block against the live registry and rights.
     for rec in store.all():
-        result = gate_provenance(rec.block, registry, verify_signature)
+        result = gate_provenance(rec.block, registry, verify_signature, resolve_ref)
         if result.verdict is not rec.verdict:
             changes.append(SweepChange(rec.record_id, rec.verdict, result.verdict, "re-gated"))
             store._set_verdict(rec.record_id, result.verdict)

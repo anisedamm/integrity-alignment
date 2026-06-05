@@ -1,0 +1,36 @@
+# Rights registry (P1 / D1).
+#
+# The system of record a resolver consults to turn an authorization_ref or
+# consent_ref into a live status. P1 only checks a reference is *present*;
+# resolving it here is what catches a grant that has been revoked or has
+# expired - a present-but-stale reference is not innocence.
+#
+# Per-grant fields:
+#   id          matches a record's authorization_ref / consent_ref
+#   kind        authorization | consent
+#   status      active | revoked
+#   expires_on  ISO date the grant lapses, or null for no expiry
+#
+# A reference NOT listed here resolves to "unknown" -> the record is
+# UNVERIFIABLE (the resolver could not answer), never silently admitted.
+
+grants:
+  - id: contract-42
+    kind: authorization
+    status: active
+    expires_on: "2027-01-01"
+
+  - id: consent-7
+    kind: consent
+    status: active
+    expires_on: null
+
+  - id: contract-revoked
+    kind: authorization
+    status: revoked
+    expires_on: null
+
+  - id: consent-expired
+    kind: consent
+    status: active
+    expires_on: "2026-01-01"
