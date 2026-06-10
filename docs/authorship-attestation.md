@@ -108,17 +108,32 @@ what it protects is *you as the source*.
 ## 4. The output that makes it "ultimate": portable proof bundles
 
 The deliverable is not a database row but a **self-contained proof** anyone can
-verify with standard open tools, *without trusting this software*:
+verify with standard open tools, *without trusting this software*. **Built**
+(`merkle.py`, `proof.py`): `build_proof(ledger, record_id)` emits a plain-JSON
+bundle and `verify_proof(bundle)` re-derives every claim from the bundle alone.
 
 ```
-{ content (or its hash),
-  ed25519_signature, author_public_key,
-  rfc3161_token + opentimestamps_proof,   # WHEN, trustlessly
-  prev_hash … merkle_root }                # UNCHANGED
+{ version, attestation {record_id, kind, raw_digest, originator,
+                        constructor, derived_from, created_on, signature, ...},
+  merkle_root,                 # the single value to anchor externally (WHEN)
+  inclusion_proof,             # audit path: the work is one entry under the root
+  ledger_head, attributed_source }
 ```
+
+`verify_proof` (the reference implementation + executable spec) checks, with
+nothing but the bundle: (1) the attestation's recorded `entry_hash` matches a
+recomputation over its own who/what/when fields - so editing the originator,
+content digest, or date is caught; and (2) the **Merkle inclusion proof**
+reconstructs the stated root - so the work provably is one of the entries
+committed under it (one anchor proves many works, each with a compact path). The
+author **signature** is verified only when a verifier (the author's public key)
+is supplied - integrity + inclusion is the verdict on its own, and a signature is
+never assumed valid.
 
 Verification independence is the line between "a thing I assert" and "a thing
-the universe can check."
+the universe can check." Anchoring the root externally (the WHEN phase) and
+plugging Ed25519 into the verifier complete the chain; both slot into this
+bundle without changing its shape.
 
 ---
 
@@ -151,15 +166,19 @@ From the readiness audit — the foundation is well-shaped:
 
 ## 6. Build plan (strongest-first, phased)
 
-1. **Foundation** *(in progress)* — content canonicalization + hashing
-   (`canonical.py`, done); a proprietary `LICENSE` + `NOTICE`; this design doc.
-2. **Authorship** — Ed25519 verifier + signer, `originator`/`created_on` bound
-   in, author-key registry, gate recognises + stamps + defends your authored
-   records; thread the verifier through `run_pipeline`.
-3. **Immutability** — append-only hash-chained attestation ledger; `resweep`
-   re-verifies it; verdict stays a projection.
-4. **Anchoring** — OpenTimestamps + RFC-3161 anchoring of the ledger head;
-   export portable proof bundles.
+1. **Foundation** *(done)* — content canonicalization + hashing (`canonical.py`,
+   hardened: exact `raw_digest` vs canonical, domain separation, bound multi-
+   hash); proprietary `LICENSE` + `NOTICE`; this design doc.
+2. **Authorship** — the two-role mirror (`ledger.attest_concept` /
+   `attest_construction`, originator vs constructor) is **done**; Ed25519
+   verifier/signer with `originator`/`created_on` bound in, and threading the
+   verifier through `run_pipeline`, are *pending* (Ed25519 blocked in this
+   sandbox).
+3. **Immutability** *(done)* — append-only hash-chained `AttestationLedger`
+   (`verify()` detects edits/reorders), separate from the mutable verdict.
+4. **Anchoring** — Merkle aggregation + portable proof bundle + standalone
+   verifier are **done** (`merkle.py`, `proof.py`); external OpenTimestamps +
+   RFC-3161 anchoring of the Merkle root is *pending* (needs network/tools).
 5. **Legal track (owner action, outside code)** — register copyright on
    important works; trademark the *name*; use defensive publication for original
    methods; sign git commits (`git commit -S`).
@@ -169,7 +188,7 @@ From the readiness audit — the foundation is well-shaped:
 Beyond the four phases, a review of "what actually survives a key leak, a dead
 timestamp authority, or a courtroom" surfaced these, highest-leverage first:
 
-1. **A portable proof-bundle format + a standalone verifier** that re-derives
+1. *(done)* **A portable proof-bundle format + a standalone verifier** that re-derives
    every claim from raw bytes with standard tools (`ots verify`, `openssl ts`,
    `git`) — "verifiable without trusting this software" is only true once this
    verifier exists. The single highest-value deliverable; it is also the
@@ -184,7 +203,7 @@ timestamp authority, or a courtroom" surfaced these, highest-leverage first:
 4. **Sign-time signature timestamping (the "2030 problem").** Anchor
    `H(content ‖ signature ‖ key-id ‖ created_on)` *at signing*; a signature is
    valid iff anchored *before* the key's revocation timestamp (LTV semantics).
-5. **Merkle aggregation** — batch works into a tree, anchor only the root, ship a
+5. *(done)* **Merkle aggregation** — batch works into a tree, anchor only the root, ship a
    per-work inclusion proof; scales anchoring and hides publication cadence.
 6. **Key management** — an author-key registry (key-id, validity window, status,
    revocation timestamp), a written generation/rotation ceremony, and optional

@@ -31,6 +31,7 @@ from dataclasses import dataclass, asdict, replace
 from pathlib import Path
 
 from .canonical import content_digest, raw_digest
+from .merkle import merkle_root as _merkle_root, inclusion_proof as _inclusion_proof
 
 GENESIS = "genesis:0"
 _CHAINED_FIELDS = (
@@ -192,6 +193,16 @@ class AttestationLedger:
 
     def __iter__(self):
         return iter(self._entries)
+
+    # --- Merkle aggregation (one anchor proves all entries) ---------------
+
+    def merkle_root(self) -> str:
+        """The Merkle root over all entry hashes - the single value to anchor."""
+        return _merkle_root([e.entry_hash for e in self._entries])
+
+    def inclusion_proof(self, seq: int) -> list[dict]:
+        """The audit path proving entry `seq` is in the tree under merkle_root()."""
+        return _inclusion_proof([e.entry_hash for e in self._entries], seq)
 
     def verify(self) -> list[str]:
         """Recompute the whole chain; return tamper findings (empty = intact).

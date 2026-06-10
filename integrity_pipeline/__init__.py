@@ -53,6 +53,8 @@ from .canonical import (
 )
 from .governance_sweep import governance_sweep, GovernanceSweepReport
 from .ledger import AttestationLedger, Attestation
+from .merkle import merkle_root, inclusion_proof, verify_inclusion
+from .proof import build_proof, verify_proof
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -119,6 +121,11 @@ __all__ = [
     "GovernanceSweepReport",
     "AttestationLedger",
     "Attestation",
+    "merkle_root",
+    "inclusion_proof",
+    "verify_inclusion",
+    "build_proof",
+    "verify_proof",
     "observe",
     "Observation",
     "audit_proxies",
