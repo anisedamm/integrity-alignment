@@ -56,6 +56,29 @@ use_jurisdiction=)`; the scheduled half is one call, `governance_sweep(store,
 events=...)` (resweep + reviews across all three registries + rights audit +
 adjudication backlog).
 
+### Authorship — "this was mine first"
+
+A parallel layer records and *proves* authorship of original work: content
+hashing, Ed25519 signatures (non-repudiation), an append-only Merkle ledger,
+portable proof bundles a stranger can verify offline, and automatic anchoring
+(git commit + OpenTimestamps). One CLI documents and proves it:
+
+```bash
+python -m integrity_pipeline keygen                      # your Ed25519 keypair
+python -m integrity_pipeline add --id finding-1 --originator anise.damm \
+    --content-file finding-1.md --key-env AUTHOR_KEY     # register (signed)
+python -m integrity_pipeline prove --id finding-1 --out finding-1.proof.json
+python -m integrity_pipeline verify --bundle finding-1.proof.json \
+    --author anise.damm=<public-key-hex>                 # VALID + signature
+python -m integrity_pipeline anchor                      # commit + OpenTimestamps
+```
+
+See [`docs/using-authorship.md`](docs/using-authorship.md) (fresh-container
+guide), [`docs/authorship-attestation.md`](docs/authorship-attestation.md)
+(design), and [`docs/authorship-thought-flow.md`](docs/authorship-thought-flow.md)
+(reasoning). It records authorship + *precedence of your expression* — honestly
+not a monopoly on the idea.
+
 ## Layout
 
 ```
