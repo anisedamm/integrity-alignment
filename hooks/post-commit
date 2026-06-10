@@ -1,0 +1,27 @@
+#!/bin/sh
+# Auto-anchor (optional): OpenTimestamps-stamp the authorship manifest after each
+# commit, so the manifest's Merkle root gets a trustless Bitcoin-backed timestamp
+# without you remembering to.
+#
+# Enable:   git config core.hooksPath hooks
+# Requires: pip install opentimestamps-client   (provides `ots`)  + network
+#
+# It only STAMPS an already-committed manifest (it never commits), so it cannot
+# recurse. Regenerate/commit the manifest with `Authorship.anchor(...)` or
+# `manifest()`; this hook then anchors it.
+
+MANIFEST="authorship_manifest.json"
+
+if [ ! -f "$MANIFEST" ]; then
+  exit 0
+fi
+if ! command -v ots >/dev/null 2>&1; then
+  echo "[anchor] ots not installed - skipped (pip install opentimestamps-client)"
+  exit 0
+fi
+if ots stamp "$MANIFEST" >/dev/null 2>&1; then
+  echo "[anchor] OpenTimestamps stamped $MANIFEST (pending; run 'ots upgrade' in a few hours)"
+else
+  echo "[anchor] ots stamp skipped (no network?); stamp later with: ots stamp $MANIFEST"
+fi
+exit 0

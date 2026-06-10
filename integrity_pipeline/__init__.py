@@ -57,6 +57,7 @@ from .merkle import merkle_root, inclusion_proof, verify_inclusion
 from .proof import build_proof, verify_proof
 from .monitor import scan_for_infringement, MonitorReport, InfringementMatch
 from .authorship import Authorship
+from .anchor import anchor_file, AnchorReport, tool_available
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -132,6 +133,9 @@ __all__ = [
     "MonitorReport",
     "InfringementMatch",
     "Authorship",
+    "anchor_file",
+    "AnchorReport",
+    "tool_available",
     "observe",
     "Observation",
     "audit_proxies",

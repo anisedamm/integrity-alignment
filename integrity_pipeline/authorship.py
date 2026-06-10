@@ -19,9 +19,12 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
+import json
+
 from .canonical import raw_digest
 from .ledger import AttestationLedger, Attestation
 from .proof import build_proof, verify_proof
+from .anchor import anchor_file, AnchorReport
 
 MANIFEST_VERSION = 1
 
@@ -218,6 +221,31 @@ class Authorship:
             lines.append(line)
             lines.append(f"     content: {e['content_digest']}; date: {e['created_on']}")
         return "\n".join(lines)
+
+    # --- anchoring (the WHEN pillar, made automatic) ---------------------
+
+    def anchor(
+        self,
+        manifest_path: str | Path = "authorship_manifest.json",
+        *,
+        message: str | None = None,
+        repo_dir: str | None = None,
+        sign: bool = False,
+        opentimestamps: bool = True,
+    ) -> AnchorReport:
+        """Write the manifest and anchor it: git-commit + OpenTimestamps.
+
+        One anchor over the manifest's single Merkle root fixes the whole corpus
+        at a date. Best-effort and honest: steps that can't run (no git/`ots`/net)
+        are reported as skipped, never silently assumed done. Call this at the end
+        of a working session, or wire it to a git hook / CI to fire automatically.
+        """
+        m = self.manifest()
+        Path(manifest_path).write_text(json.dumps(m, indent=2, sort_keys=True))
+        msg = message or f"authorship anchor: merkle_root {m['merkle_root'][:16]}"
+        return anchor_file(
+            manifest_path, message=msg, repo_dir=repo_dir, sign=sign, opentimestamps=opentimestamps
+        )
 
     # --- persistence ------------------------------------------------------
 

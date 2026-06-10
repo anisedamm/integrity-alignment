@@ -148,6 +148,37 @@ bundle without changing its shape.
 
 ---
 
+## 4a. Automating the anchor — and how "automatic" actually travels
+
+`anchor.py` makes anchoring automatic *when the code runs*: `Authorship.anchor()`
+writes the manifest, **git-commits** it (optionally `-S` signed), and submits its
+hash to **OpenTimestamps** (Bitcoin). Every step is best-effort and **honest** -
+if git, the `ots` client, or the network is missing, that step is reported
+*skipped*, never silently assumed done.
+
+The important correction: **"automatic" cannot live in an AI's memory.** A
+different Claude session has no memory of this one and no built-in behaviour - it
+only does what the code it runs tells it to. So the automation lives in things
+that **travel with the work**, and whatever executes them (you, CI, or a Claude
+session running the code) anchors *because the code says to* - which is the more
+reliable design, since it works with no AI in the loop at all. Three ways to wire
+it, increasingly hands-off:
+
+1. **In code** — call `Authorship.anchor()` at the end of a session. Portable;
+   runs wherever the code runs.
+2. **Git hook** — `hooks/post-commit` OpenTimestamps-stamps the manifest after
+   every commit. Enable with `git config core.hooksPath hooks` (needs
+   `pip install opentimestamps-client`). It only *stamps* (never commits), so it
+   cannot recurse.
+3. **CI** — a workflow that runs the anchor on push; fully server-side, no local
+   tools needed.
+
+(A Claude Code *web* session can also run it via a SessionStart hook, but that is
+just mechanism #1/#2 fired on session start - still the repo carrying the
+behaviour, not an assistant remembering.)
+
+---
+
 ## 5. How it maps onto the existing system (integration seams)
 
 From the readiness audit — the foundation is well-shaped:
@@ -188,8 +219,11 @@ From the readiness audit — the foundation is well-shaped:
 3. **Immutability** *(done)* — append-only hash-chained `AttestationLedger`
    (`verify()` detects edits/reorders), separate from the mutable verdict.
 4. **Anchoring** — Merkle aggregation + portable proof bundle + standalone
-   verifier are **done** (`merkle.py`, `proof.py`); external OpenTimestamps +
-   RFC-3161 anchoring of the Merkle root is *pending* (needs network/tools).
+   verifier are **done** (`merkle.py`, `proof.py`); the **auto-anchor driver is
+   done** (`anchor.py` / `Authorship.anchor()` — git commit + OpenTimestamps,
+   best-effort with honest skips, plus a `hooks/post-commit`); only the actual
+   `ots` execution is *pending* (needs the client + network, not present in this
+   sandbox).
 5. **Legal track (owner action, outside code)** — register copyright on
    important works; trademark the *name*; use defensive publication for original
    methods; sign git commits (`git commit -S`).
