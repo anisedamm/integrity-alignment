@@ -76,6 +76,11 @@ Bitcoin/TSA). Each is independently infeasible.
 
 ---
 
+> Front door: `authorship.Authorship` composes the whole stack — `register_concept`
+> / `register_construction` → `prove` / `verify` → `manifest` / `manifest_text`
+> (a plain-language, affidavit-style record fixed by one Merkle root) — so a
+> caller uses the authorship layer as one cohesive flow.
+
 ## 3a. Two roles — originator (source) vs constructor (builder)
 
 Creation has two roles the ledger records but never conflates (`ledger.py`):
@@ -211,7 +216,7 @@ timestamp authority, or a courtroom" surfaced these, highest-leverage first:
 7. *(done — `monitor.py`)* **Reverse-P2 infringement monitoring** — treat your protected works as the
    corpus and scan external text for high-containment matches, with the proof
    bundle as ready-made evidence (finds copies; never *proves* copying).
-8. **Legal-evidence packaging** — a human-readable authorship manifest plus a
+8. *(done — `authorship.py`)* **Legal-evidence packaging** — a human-readable authorship manifest plus a
    single repo-state root hash, so one anchor fixes the whole corpus at a date.
 9. **Defensive-publication automation + a private original-concepts registry**
    (concept digest → earliest anchor date) to establish prior art and precedence

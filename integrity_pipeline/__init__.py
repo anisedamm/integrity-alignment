@@ -56,6 +56,7 @@ from .ledger import AttestationLedger, Attestation
 from .merkle import merkle_root, inclusion_proof, verify_inclusion
 from .proof import build_proof, verify_proof
 from .monitor import scan_for_infringement, MonitorReport, InfringementMatch
+from .authorship import Authorship
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -130,6 +131,7 @@ __all__ = [
     "scan_for_infringement",
     "MonitorReport",
     "InfringementMatch",
+    "Authorship",
     "observe",
     "Observation",
     "audit_proxies",
