@@ -39,6 +39,13 @@ class Authorship:
     def __init__(self, ledger: AttestationLedger | None = None) -> None:
         self.ledger = ledger or AttestationLedger()
 
+    @staticmethod
+    def _signer(signing_key):
+        if signing_key is None:
+            return None
+        from .signing import make_attestation_signer  # opt-in crypto, lazy import
+        return make_attestation_signer(signing_key)
+
     # --- register --------------------------------------------------------
 
     def register_concept(
@@ -50,6 +57,7 @@ class Authorship:
         digest: str | None = None,
         created_on: str | None = None,
         signature: str = "",
+        signing_key=None,
     ) -> Attestation:
         """Record ORIGINAL KNOWLEDGE - the originator is its source (and builder).
 
@@ -62,10 +70,11 @@ class Authorship:
         """
         if (content is None) == (digest is None):
             raise ValueError("provide exactly one of `content` or `digest`")
+        signer = self._signer(signing_key)
         if content is not None:
             return self.ledger.attest_concept(
                 content, record_id=record_id, originator=originator,
-                created_on=created_on or _today(), signature=signature,
+                created_on=created_on or _today(), signature=signature, signer=signer,
             )
         algo, _, hexpart = str(digest).partition(":")
         if not algo or not hexpart:
@@ -73,7 +82,7 @@ class Authorship:
         return self.ledger.append(
             record_id=record_id, raw_digest=digest, kind="concept",
             originator=originator, constructor=originator,
-            created_on=created_on or _today(), signature=signature,
+            created_on=created_on or _today(), signature=signature, signer=signer,
         )
 
     def reveal_matches(self, record_id: str, content) -> bool:
@@ -96,13 +105,15 @@ class Authorship:
         derived_from,
         created_on: str | None = None,
         signature: str = "",
+        signing_key=None,
     ) -> Attestation:
         """Record a built work: `constructor` built it from the originator's
         concept(s). The originator (source) flows through; the constructor is a
         provenance fact, never an owner."""
         return self.ledger.attest_construction(
             content, record_id=record_id, originator=originator, constructor=constructor,
-            derived_from=derived_from, created_on=created_on or _today(), signature=signature,
+            derived_from=derived_from, created_on=created_on or _today(),
+            signature=signature, signer=self._signer(signing_key),
         )
 
     def register_contribution(
@@ -115,6 +126,7 @@ class Authorship:
         role: str,
         created_on: str | None = None,
         signature: str = "",
+        signing_key=None,
     ) -> Attestation:
         """Record one CONTRIBUTOR's claimed contribution to a shared work.
 
@@ -125,6 +137,7 @@ class Authorship:
         return self.ledger.attest_contribution(
             content, record_id=record_id, work_id=work_id, contributor=contributor,
             role=role, created_on=created_on or _today(), signature=signature,
+            signer=self._signer(signing_key),
         )
 
     def contributors(self, work_id: str) -> list[dict]:

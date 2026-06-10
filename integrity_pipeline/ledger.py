@@ -95,11 +95,15 @@ class AttestationLedger:
         derived_from=None,
         role: str = "",
         signature: str = "",
+        signer=None,
     ) -> Attestation:
         """Append an attestation, linking it to the current head.
 
         `constructor` defaults to the originator (self-built); `derived_from`
-        records the record_ids a construction was built from.
+        records the record_ids a construction was built from. If `signer` (a
+        callable over the field dict) is given, it signs the bound fields and its
+        result replaces `signature` - so the signature covers exactly the stored
+        who/what/when.
         """
         fields = {
             "seq": len(self._entries),
@@ -111,9 +115,9 @@ class AttestationLedger:
             "derived_from": list(derived_from or []),
             "role": role,
             "created_on": created_on,
-            "signature": signature,
             "prev_hash": self.head,
         }
+        fields["signature"] = signer(fields) if signer is not None else signature
         att = Attestation(**fields, entry_hash=_entry_hash(fields))
         self._entries.append(att)
         return att
@@ -126,13 +130,13 @@ class AttestationLedger:
         )
 
     def attest_concept(
-        self, content, *, record_id: str, originator: str, created_on: str, signature: str = ""
+        self, content, *, record_id: str, originator: str, created_on: str, signature: str = "", signer=None
     ) -> Attestation:
         """Attest ORIGINAL KNOWLEDGE: the originator is its source (and builder)."""
         return self.append(
             record_id=record_id, raw_digest=raw_digest(content), kind="concept",
             originator=originator, constructor=originator,
-            created_on=created_on, signature=signature,
+            created_on=created_on, signature=signature, signer=signer,
         )
 
     def attest_construction(
@@ -145,6 +149,7 @@ class AttestationLedger:
         derived_from,
         created_on: str,
         signature: str = "",
+        signer=None,
     ) -> Attestation:
         """Attest a CONSTRUCTION (e.g. code) built by `constructor` from the
         originator's concept(s). The originator (source) flows through; the
@@ -152,7 +157,7 @@ class AttestationLedger:
         return self.append(
             record_id=record_id, raw_digest=raw_digest(content), kind="construction",
             originator=originator, constructor=constructor, derived_from=derived_from,
-            created_on=created_on, signature=signature,
+            created_on=created_on, signature=signature, signer=signer,
         )
 
     def attest_contribution(
@@ -165,6 +170,7 @@ class AttestationLedger:
         role: str,
         created_on: str,
         signature: str = "",
+        signer=None,
     ) -> Attestation:
         """Attest one CONTRIBUTOR's claimed contribution to a shared `work_id`.
 
@@ -176,7 +182,7 @@ class AttestationLedger:
         return self.append(
             record_id=record_id, raw_digest=raw_digest(content), kind="contribution",
             originator=contributor, constructor=contributor, derived_from=[work_id],
-            role=role, created_on=created_on, signature=signature,
+            role=role, created_on=created_on, signature=signature, signer=signer,
         )
 
     def contributions_to(self, work_id: str) -> list[Attestation]:

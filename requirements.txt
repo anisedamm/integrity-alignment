@@ -3,6 +3,10 @@ pandas>=2.0
 numpy>=1.24
 pyyaml>=6.0
 
+# Authorship signing (WHO pillar) - Ed25519 non-repudiation. Opt-in: only
+# integrity_pipeline.signing imports it; the rest of the package works without it.
+cryptography>=41.0
+
 # Test
 pytest>=7.0
 

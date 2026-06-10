@@ -214,11 +214,13 @@ From the readiness audit — the foundation is well-shaped:
 1. **Foundation** *(done)* — content canonicalization + hashing (`canonical.py`,
    hardened: exact `raw_digest` vs canonical, domain separation, bound multi-
    hash); proprietary `LICENSE` + `NOTICE`; this design doc.
-2. **Authorship** — the two-role mirror (`ledger.attest_concept` /
-   `attest_construction`, originator vs constructor) is **done**; Ed25519
-   verifier/signer with `originator`/`created_on` bound in, and threading the
-   verifier through `run_pipeline`, are *pending* (Ed25519 blocked in this
-   sandbox).
+2. **Authorship** *(done)* — the two-role mirror (`ledger.attest_concept` /
+   `attest_construction`, originator vs constructor) plus **Ed25519 signing**
+   (`signing.py`): a signer binds the full authorship claim (record_id, kind,
+   raw_digest, originator, constructor, derived_from, role, created_on) and an
+   author-key registry verifier plugs into `verify_proof`. Opt-in: only
+   `signing.py` imports `cryptography`, so the rest of the package works without
+   it. (The earlier sandbox block was a broken `cffi`, not the algorithm.)
 3. **Immutability** *(done)* — append-only hash-chained `AttestationLedger`
    (`verify()` detects edits/reorders), separate from the mutable verdict.
 4. **Anchoring** — Merkle aggregation + portable proof bundle + standalone
@@ -241,10 +243,11 @@ timestamp authority, or a courtroom" surfaced these, highest-leverage first:
    `git`) — "verifiable without trusting this software" is only true once this
    verifier exists. The single highest-value deliverable; it is also the
    executable spec for the bundle.
-2. **Bind the authorship metadata into the signature.** `originator`,
-   `created_on` (and `acquired_at` + a nonce, to stop replay/back-dating) must be
-   in the signed payload; the verifier rejects any displayed claim not covered by
-   the signature.
+2. *(done — `signing.py`)* **Bind the authorship metadata into the signature.**
+   `originator`, `created_on` (and the rest of the claim) are in the signed
+   payload, so the verifier rejects any displayed claim not covered by the
+   signature. (A per-attestation nonce to further harden against replay remains a
+   possible refinement.)
 3. **Multi-anchor WHEN with a survivability model.** Require ≥2 independent
    anchors; define WHEN as the earliest time provable from *any surviving* one,
    so losing a source degrades precision but never voids the claim.
@@ -269,12 +272,12 @@ timestamp authority, or a courtroom" surfaced these, highest-leverage first:
    the committed one: the "sealed envelope done right". Automated public
    disclosure to a durable venue remains an owner action.)*
 
-> Sandbox note: Ed25519 cannot execute in the current build environment (the
-> `cryptography` backend fails to load), so phase 2's asymmetric crypto is
-> specified and the `verify_signature` seam left pluggable, but its
-> implementation is deferred to an environment that can run and test it. The
-> dependency-free backbone (hardened fixity, the append-only ledger, Merkle
-> aggregation, the verifier) is built first.
+> Sandbox note (resolved): the earlier Ed25519 block was a broken `cffi`
+> install, not the algorithm or the network — reinstalling it made Ed25519 (and
+> OpenTimestamps' `ots` client) work, so **WHO and the anchor are now built and
+> tested here**. What genuinely remains is external timestamp *execution* (an
+> `ots` stamp needs the calendar servers, which a CI/web run reaches) and the
+> owner-only legal actions.
 
 ---
 
