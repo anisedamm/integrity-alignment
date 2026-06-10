@@ -49,11 +49,16 @@ Bitcoin/TSA). Each is independently infeasible.
 
 ## 3. The layers
 
-- **WHAT — content fixation.** `canonical.py`: canonicalize (NFC unicode,
-  normalized line endings, sorted-key JSON for structured data) → SHA-256 (and
-  optionally SHA3-256 for algorithm agility). Always computed from content,
-  never trusted from the caller. The digest can be published/timestamped without
-  revealing the work.
+- **WHAT — content fixation.** `canonical.py`. Two distinct, domain-separated
+  digests: **`raw_digest`** fixes the *exact bytes* (the authorship binding — the
+  thing that gets timestamped) and **`content_digest`** fixes the *canonical*
+  form (NFC unicode, normalized newlines, sorted-key JSON — for matching/dedup).
+  Input classes are tagged so a string can never collide with its bytes or with a
+  structure whose JSON it equals; non-portable values (NaN/Infinity, non-
+  serializable types) are rejected, not silently hashed; and `fingerprint` binds
+  several algorithms at once so a future hash break cannot be exploited by
+  dropping the strong one. Always computed from content, never trusted from the
+  caller; the digest can be timestamped without revealing the work.
 - **WHO — non-repudiation.** Replace the demo HMAC (a *shared secret* = tamper
   evidence only) with **Ed25519**: sign with a private key only you hold; anyone
   verifies with your public key. Bind `originator` + `created_on` + the content
@@ -129,6 +134,47 @@ From the readiness audit — the foundation is well-shaped:
 5. **Legal track (owner action, outside code)** — register copyright on
    important works; trademark the *name*; use defensive publication for original
    methods; sign git commits (`git commit -S`).
+
+### Expanded scope (from design review — for maximum protection)
+
+Beyond the four phases, a review of "what actually survives a key leak, a dead
+timestamp authority, or a courtroom" surfaced these, highest-leverage first:
+
+1. **A portable proof-bundle format + a standalone verifier** that re-derives
+   every claim from raw bytes with standard tools (`ots verify`, `openssl ts`,
+   `git`) — "verifiable without trusting this software" is only true once this
+   verifier exists. The single highest-value deliverable; it is also the
+   executable spec for the bundle.
+2. **Bind the authorship metadata into the signature.** `originator`,
+   `created_on` (and `acquired_at` + a nonce, to stop replay/back-dating) must be
+   in the signed payload; the verifier rejects any displayed claim not covered by
+   the signature.
+3. **Multi-anchor WHEN with a survivability model.** Require ≥2 independent
+   anchors; define WHEN as the earliest time provable from *any surviving* one,
+   so losing a source degrades precision but never voids the claim.
+4. **Sign-time signature timestamping (the "2030 problem").** Anchor
+   `H(content ‖ signature ‖ key-id ‖ created_on)` *at signing*; a signature is
+   valid iff anchored *before* the key's revocation timestamp (LTV semantics).
+5. **Merkle aggregation** — batch works into a tree, anchor only the root, ship a
+   per-work inclusion proof; scales anchoring and hides publication cadence.
+6. **Key management** — an author-key registry (key-id, validity window, status,
+   revocation timestamp), a written generation/rotation ceremony, and optional
+   **M-of-N** custody so no single device compromise can impersonate you.
+7. **Reverse-P2 infringement monitoring** — treat your protected works as the
+   corpus and scan external text for high-containment matches, with the proof
+   bundle as ready-made evidence (finds copies; never *proves* copying).
+8. **Legal-evidence packaging** — a human-readable authorship manifest plus a
+   single repo-state root hash, so one anchor fixes the whole corpus at a date.
+9. **Defensive-publication automation + a private original-concepts registry**
+   (concept digest → earliest anchor date) to establish prior art and precedence
+   even for unpublished ideas.
+
+> Sandbox note: Ed25519 cannot execute in the current build environment (the
+> `cryptography` backend fails to load), so phase 2's asymmetric crypto is
+> specified and the `verify_signature` seam left pluggable, but its
+> implementation is deferred to an environment that can run and test it. The
+> dependency-free backbone (hardened fixity, the append-only ledger, Merkle
+> aggregation, the verifier) is built first.
 
 ---
 

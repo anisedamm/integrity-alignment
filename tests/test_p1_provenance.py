@@ -100,6 +100,9 @@ def test_unverifiable_on_malformed_digest_or_date():
     # Regression: present-but-malformed structural fields are not a silent pass.
     assert gate_provenance(make_block(integrity_digest="nocolon"), REGISTRY).verdict is Verdict.UNVERIFIABLE
     assert gate_provenance(make_block(acquired_at="not-a-date"), REGISTRY).verdict is Verdict.UNVERIFIABLE
+    # An empty algo or empty hash is malformed too, not a silent pass.
+    assert gate_provenance(make_block(integrity_digest=":abc"), REGISTRY).verdict is Verdict.UNVERIFIABLE
+    assert gate_provenance(make_block(integrity_digest="sha256:"), REGISTRY).verdict is Verdict.UNVERIFIABLE
 
 
 # --- BLOCKED (affirmatively disallowed) -----------------------------------

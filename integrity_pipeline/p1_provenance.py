@@ -276,9 +276,10 @@ def gate_provenance(
         return ProvenanceResult(
             record_id, Verdict.UNVERIFIABLE, [f"malformed access_class: {block['access_class']!r}"]
         )
-    if ":" not in block["integrity_digest"]:
+    _algo, _, _hexpart = block["integrity_digest"].partition(":")
+    if not _algo or not _hexpart:
         return ProvenanceResult(
-            record_id, Verdict.UNVERIFIABLE, ["malformed integrity_digest (expected scheme:hash)"]
+            record_id, Verdict.UNVERIFIABLE, ["malformed integrity_digest (expected algo:hash)"]
         )
     if not _parse_iso(block["acquired_at"]):
         return ProvenanceResult(

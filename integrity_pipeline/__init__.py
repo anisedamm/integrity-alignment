@@ -43,7 +43,14 @@ from .provenance_store import (
 from .quarantine import Quarantine, QuarantinedRecord
 from .expansion import derive_provenance
 from .licenses import compose_license
-from .canonical import canonicalize, content_digest, content_digest_multi
+from .canonical import (
+    canonicalize,
+    content_digest,
+    content_digest_multi,
+    raw_digest,
+    fingerprint,
+    UnsupportedContentError,
+)
 from .governance_sweep import governance_sweep, GovernanceSweepReport
 from .l2_observation import observe, Observation
 from .l3_alignment import (
@@ -104,6 +111,9 @@ __all__ = [
     "canonicalize",
     "content_digest",
     "content_digest_multi",
+    "raw_digest",
+    "fingerprint",
+    "UnsupportedContentError",
     "governance_sweep",
     "GovernanceSweepReport",
     "observe",
