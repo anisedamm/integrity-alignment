@@ -1,0 +1,21 @@
+NOTICE
+======
+
+Copyright (c) 2026 Anise Damm. All rights reserved.
+
+This repository, and the original concepts, frameworks, designs, and works of
+authorship expressed within it, are the intellectual property of Anise Damm,
+authored as of the dates recorded in this project's version-control history and
+in its cryptographic provenance and attestation records.
+
+"This was mine first." Authorship and precedence are asserted by the Author and,
+where the attestation layer is enabled, evidenced by content hashes, an
+append-only attestation ledger, and external timestamp anchors, as described in
+docs/authorship-attestation.md.
+
+This NOTICE asserts authorship of the Author's particular expression of the
+Work. It does not claim ownership of abstract ideas, concepts, methods, or facts
+themselves — only of this expression of them.
+
+Use of any part of this repository requires the Author's prior written
+permission; see LICENSE. All rights not expressly granted are reserved.
