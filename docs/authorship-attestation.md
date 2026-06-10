@@ -76,6 +76,35 @@ Bitcoin/TSA). Each is independently infeasible.
 
 ---
 
+## 3a. Two roles — originator (source) vs constructor (builder)
+
+Creation has two roles the ledger records but never conflates (`ledger.py`):
+
+- **`originator`** — the human SOURCE of the original knowledge. This is the
+  protectable intellectual contribution.
+- **`constructor`** — the agent that BUILT the work from it (a person, or an AI
+  assistant). This is a *provenance fact* — "who built it" — **not** a claim of
+  ownership.
+
+The distinction is load-bearing for honesty: **an AI cannot own or author IP**
+(it is not a legal person, and purely machine-generated expression generally
+isn't copyrightable). So a machine-built work is recorded as *constructed by* the
+tool, while its **originator flows through and remains the sole locus of
+protection**. Attributing construction to the tool transfers nothing to it — it
+just documents how the work was made, which makes your originating contribution
+the clear, unambiguous IP.
+
+The "mirror": a **concept** attestation (`kind="concept"`, originator = you) is
+the source; a **construction** attestation (`kind="construction"`, constructor =
+the builder) carries `derived_from` lineage back to it. So every built artifact
+reflects back to its human source — `concept_roots()` / `attributed_source()`
+trace any construction, through any chain of further constructions, to the
+originator it descends from, and the whole mirror is tamper-evident in the
+append-only ledger. What the system asserts is *"built by X, sourced from you"*;
+what it protects is *you as the source*.
+
+---
+
 ## 4. The output that makes it "ultimate": portable proof bundles
 
 The deliverable is not a database row but a **self-contained proof** anyone can

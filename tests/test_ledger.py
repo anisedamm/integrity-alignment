@@ -65,3 +65,54 @@ def test_save_and_load_roundtrip_stays_verifiable(tmp_path):
     assert len(reloaded) == 2
     assert reloaded.verify() == []
     assert reloaded.head == led.head
+
+
+# --- the two-role mirror: originator (source) vs constructor (builder) -----
+
+def test_concept_is_self_originated():
+    led = AttestationLedger()
+    c = led.attest_concept("an original theory", record_id="thy", originator="anise.damm", created_on="2026-06-01")
+    assert c.kind == "concept"
+    assert c.originator == "anise.damm" and c.constructor == "anise.damm"
+    assert c.derived_from == []
+
+
+def test_construction_records_builder_but_source_flows_through():
+    led = AttestationLedger()
+    led.attest_concept("an original theory", record_id="thy", originator="anise.damm", created_on="2026-06-01")
+    code = led.attest_construction(
+        "def theory(): ...", record_id="thy-impl", originator="anise.damm",
+        constructor="claude", derived_from=["thy"], created_on="2026-06-02",
+    )
+    assert code.kind == "construction"
+    assert code.constructor == "claude"        # the building agent, recorded as provenance
+    assert code.originator == "anise.damm"     # the source flows through
+    assert code.derived_from == ["thy"]
+
+
+def test_construction_mirrors_back_to_its_human_source():
+    led = AttestationLedger()
+    led.attest_concept("an original theory", record_id="thy", originator="anise.damm", created_on="2026-06-01")
+    led.attest_construction(
+        "code", record_id="impl", originator="anise.damm", constructor="claude",
+        derived_from=["thy"], created_on="2026-06-02",
+    )
+    roots = led.concept_roots("impl")
+    assert [r.record_id for r in roots] == ["thy"]
+    assert led.attributed_source("impl") == "anise.damm"  # the IP source, traced
+
+
+def test_source_traces_through_a_chain_of_constructions():
+    # concept -> construction -> further construction; the source still resolves.
+    led = AttestationLedger()
+    led.attest_concept("seed idea", record_id="seed", originator="anise.damm", created_on="2026-06-01")
+    led.attest_construction(
+        "v1", record_id="v1", originator="anise.damm", constructor="claude",
+        derived_from=["seed"], created_on="2026-06-02",
+    )
+    led.attest_construction(
+        "v2 built on v1", record_id="v2", originator="anise.damm", constructor="claude",
+        derived_from=["v1"], created_on="2026-06-03",
+    )
+    assert led.attributed_source("v2") == "anise.damm"
+    assert led.verify() == []  # the whole mirror is tamper-evident

@@ -12,6 +12,16 @@ the claimed `created_on` together with the chain link, so none of those can be
 altered after the fact without detection. The `signature` is whatever the author
 produced (HMAC today, Ed25519 once available) - the ledger stores and chains it;
 it does not verify identity itself.
+
+Two roles are recorded, never conflated:
+  - `originator` - the human SOURCE of the original knowledge (the protectable
+    contribution).
+  - `constructor` - the agent that BUILT the work from it (e.g. an AI assistant).
+    This is a provenance fact ("who built it"), NOT a claim of ownership; an AI
+    cannot own or author IP, so a construction is recorded as machine-built while
+    its originator (source) flows through and remains the locus of protection.
+A `construction` carries `derived_from` lineage back to the `concept` it was
+built from, so every built artifact reflects back to its human source.
 """
 
 from __future__ import annotations
@@ -26,8 +36,11 @@ GENESIS = "genesis:0"
 _CHAINED_FIELDS = (
     "seq",
     "record_id",
+    "kind",
     "raw_digest",
     "originator",
+    "constructor",
+    "derived_from",
     "created_on",
     "signature",
     "prev_hash",
@@ -38,8 +51,11 @@ _CHAINED_FIELDS = (
 class Attestation:
     seq: int
     record_id: str
+    kind: str           # "concept" | "construction" | "attestation"
     raw_digest: str
-    originator: str
+    originator: str     # the human SOURCE of the original knowledge
+    constructor: str    # the building agent (a provenance fact, NOT an owner)
+    derived_from: list  # record_ids this was built from (lineage back to source)
     created_on: str
     signature: str
     prev_hash: str
@@ -71,14 +87,24 @@ class AttestationLedger:
         raw_digest: str,
         originator: str,
         created_on: str,
+        kind: str = "attestation",
+        constructor: str = "",
+        derived_from=None,
         signature: str = "",
     ) -> Attestation:
-        """Append an attestation, linking it to the current head."""
+        """Append an attestation, linking it to the current head.
+
+        `constructor` defaults to the originator (self-built); `derived_from`
+        records the record_ids a construction was built from.
+        """
         fields = {
             "seq": len(self._entries),
             "record_id": record_id,
+            "kind": kind,
             "raw_digest": raw_digest,
             "originator": originator,
+            "constructor": constructor or originator,
+            "derived_from": list(derived_from or []),
             "created_on": created_on,
             "signature": signature,
             "prev_hash": self.head,
@@ -88,13 +114,40 @@ class AttestationLedger:
         return att
 
     def attest(self, content, *, record_id: str, originator: str, created_on: str, signature: str = "") -> Attestation:
-        """Append an attestation computing the exact-content digest from `content`."""
+        """Append a generic attestation computing the exact-content digest."""
         return self.append(
-            record_id=record_id,
-            raw_digest=raw_digest(content),
-            originator=originator,
-            created_on=created_on,
-            signature=signature,
+            record_id=record_id, raw_digest=raw_digest(content),
+            originator=originator, created_on=created_on, signature=signature,
+        )
+
+    def attest_concept(
+        self, content, *, record_id: str, originator: str, created_on: str, signature: str = ""
+    ) -> Attestation:
+        """Attest ORIGINAL KNOWLEDGE: the originator is its source (and builder)."""
+        return self.append(
+            record_id=record_id, raw_digest=raw_digest(content), kind="concept",
+            originator=originator, constructor=originator,
+            created_on=created_on, signature=signature,
+        )
+
+    def attest_construction(
+        self,
+        content,
+        *,
+        record_id: str,
+        originator: str,
+        constructor: str,
+        derived_from,
+        created_on: str,
+        signature: str = "",
+    ) -> Attestation:
+        """Attest a CONSTRUCTION (e.g. code) built by `constructor` from the
+        originator's concept(s). The originator (source) flows through; the
+        constructor is the building agent, recorded as provenance - never owner."""
+        return self.append(
+            record_id=record_id, raw_digest=raw_digest(content), kind="construction",
+            originator=originator, constructor=constructor, derived_from=derived_from,
+            created_on=created_on, signature=signature,
         )
 
     def all(self) -> list[Attestation]:
@@ -102,6 +155,37 @@ class AttestationLedger:
 
     def for_record(self, record_id: str) -> list[Attestation]:
         return [e for e in self._entries if e.record_id == record_id]
+
+    def latest(self, record_id: str) -> Attestation | None:
+        records = self.for_record(record_id)
+        return records[-1] if records else None
+
+    def concept_roots(self, record_id: str) -> list[Attestation]:
+        """The concept attestation(s) a work ultimately traces back to.
+
+        Walks `derived_from` lineage to its concept roots - the human-originated
+        sources a construction reflects back to (the mirror).
+        """
+        seen: set[str] = set()
+        roots: list[Attestation] = []
+        stack = [record_id]
+        while stack:
+            rid = stack.pop()
+            if rid in seen:
+                continue
+            seen.add(rid)
+            att = self.latest(rid)
+            if att is None:
+                continue
+            if att.kind == "concept":
+                roots.append(att)
+            stack.extend(att.derived_from)
+        return roots
+
+    def attributed_source(self, record_id: str) -> str | None:
+        """The originator a work traces back to - its source - if unambiguous."""
+        originators = {r.originator for r in self.concept_roots(record_id)}
+        return originators.pop() if len(originators) == 1 else None
 
     def __len__(self) -> int:
         return len(self._entries)

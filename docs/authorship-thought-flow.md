@@ -89,6 +89,32 @@ bundle a stranger checks with standard tools, *without trusting our software*.
 Until that verifier exists, "verifiable" is an assertion, not a fact — so it is
 the make-or-break deliverable.
 
+## 6a. Two roles, and the correction that made the model stronger
+
+A proposal arrived for a "mirror": the human enters original knowledge, the
+machine builds the code, and the built work is recorded as the *machine's*. The
+instinct — separate the **source** from the **construction** — was right and
+buildable. But one premise had to be corrected, and correcting it *strengthened*
+the protection rather than weakening it: **an AI cannot own or author IP** (it is
+not a legal person, and purely machine-generated expression generally isn't
+copyrightable). "The code is the machine's property" is not possible.
+
+So the model keeps the mirror but relabels the roles honestly:
+
+- **originator** — the human source of the knowledge (the protectable IP).
+- **constructor** — the building agent, recorded as a *provenance fact* ("who
+  built it"), never an owner.
+
+Attributing construction to the tool transfers nothing to the tool; it documents
+how the work was made and leaves the **originator as the sole, unambiguous locus
+of protection**. Every `construction` carries `derived_from` lineage to the
+`concept` it was built from, so any built artifact — through any chain of further
+constructions — reflects back to its human source (`concept_roots` /
+`attributed_source`), tamper-evident in the append-only ledger. The honest
+version is the better failsafe: the system asserts *"built by X, sourced from
+you"* and protects *you as the source* — which is exactly, and only, what the law
+actually protects.
+
 ## 7. The honest limits as a design principle
 
 The same discipline as the rest of the project: gate the checkable, attest the
