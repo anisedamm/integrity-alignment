@@ -55,6 +55,7 @@ from .governance_sweep import governance_sweep, GovernanceSweepReport
 from .ledger import AttestationLedger, Attestation
 from .merkle import merkle_root, inclusion_proof, verify_inclusion
 from .proof import build_proof, verify_proof
+from .monitor import scan_for_infringement, MonitorReport, InfringementMatch
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -126,6 +127,9 @@ __all__ = [
     "verify_inclusion",
     "build_proof",
     "verify_proof",
+    "scan_for_infringement",
+    "MonitorReport",
+    "InfringementMatch",
     "observe",
     "Observation",
     "audit_proxies",

@@ -208,7 +208,7 @@ timestamp authority, or a courtroom" surfaced these, highest-leverage first:
 6. **Key management** — an author-key registry (key-id, validity window, status,
    revocation timestamp), a written generation/rotation ceremony, and optional
    **M-of-N** custody so no single device compromise can impersonate you.
-7. **Reverse-P2 infringement monitoring** — treat your protected works as the
+7. *(done — `monitor.py`)* **Reverse-P2 infringement monitoring** — treat your protected works as the
    corpus and scan external text for high-containment matches, with the proof
    bundle as ready-made evidence (finds copies; never *proves* copying).
 8. **Legal-evidence packaging** — a human-readable authorship manifest plus a
