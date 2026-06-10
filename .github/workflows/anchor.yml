@@ -1,0 +1,68 @@
+name: anchor
+
+# Auto-anchor the authorship manifest server-side, with no local tools needed.
+# Fires only when the authorship ledger changes, so it never interferes with
+# normal development. It regenerates the manifest from the ledger, OpenTimestamps
+# stamps it, commits the manifest + proof back (loop-safe: the commit-back touches
+# only the manifest/proof, never the ledger, so it cannot re-trigger this
+# workflow), and also uploads them as artifacts.
+
+on:
+  push:
+    paths:
+      - "authorship_ledger.json"
+
+permissions:
+  contents: write
+
+jobs:
+  anchor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies (+ OpenTimestamps client)
+        run: |
+          pip install -r requirements.txt
+          pip install opentimestamps-client || echo "ots client install failed; will skip stamping"
+
+      - name: Generate manifest + OpenTimestamps stamp
+        run: |
+          python - <<'PY'
+          import json
+          from integrity_pipeline import Authorship
+          a = Authorship.load("authorship_ledger.json")
+          with open("authorship_manifest.json", "w") as f:
+              f.write(json.dumps(a.manifest(), indent=2, sort_keys=True))
+          print("manifest written; merkle_root =", a.ledger.merkle_root())
+          PY
+          if command -v ots >/dev/null 2>&1; then
+            ots stamp authorship_manifest.json || echo "ots stamp incomplete; run 'ots upgrade' later"
+          else
+            echo "ots not installed; manifest committed without a timestamp proof"
+          fi
+
+      - name: Commit anchor back (durable, loop-safe)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add authorship_manifest.json authorship_manifest.json.ots 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "anchor: authorship manifest + OpenTimestamps proof [skip ci]"
+            git push
+          fi
+
+      - name: Upload proof artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authorship-proof
+          path: |
+            authorship_manifest.json
+            authorship_manifest.json.ots
+          if-no-files-found: ignore

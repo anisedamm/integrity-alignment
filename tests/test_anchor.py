@@ -36,22 +36,27 @@ def test_git_commit_skips_when_not_a_repo(tmp_path):
     assert not result.ok and "not a git repository" in result.detail
 
 
-def test_opentimestamps_skips_gracefully_when_absent(tmp_path):
-    # `ots` is not installed in this environment - must skip, not crash.
+def test_opentimestamps_skips_gracefully_when_absent(tmp_path, monkeypatch):
+    # Deterministic: force `ots` absent (don't depend on ambient install state).
+    import integrity_pipeline.anchor as anchor_mod
+    monkeypatch.setattr(anchor_mod.shutil, "which", lambda name: None)
     f = tmp_path / "m.json"
     f.write_text("{}")
     result = opentimestamps_stamp(f)
     assert not result.ok and "not installed" in result.detail
 
 
-def test_anchor_file_reports_each_step(tmp_path):
+def test_anchor_file_reports_each_step(tmp_path, monkeypatch):
+    import integrity_pipeline.anchor as anchor_mod
+    # git present, ots absent - deterministic regardless of the environment.
+    monkeypatch.setattr(anchor_mod.shutil, "which", lambda name: "/usr/bin/git" if name == "git" else None)
     _init_repo(tmp_path)
     f = tmp_path / "manifest.json"
     f.write_text("{}")
     report = anchor_file(f, message="m", repo_dir=str(tmp_path))
     steps = {s.step: s.ok for s in report.steps}
     assert steps["git-commit"] is True          # git ran
-    assert steps["opentimestamps"] is False      # ots absent -> skipped, honestly
+    assert steps["opentimestamps"] is False      # ots forced-absent -> skipped, honestly
     assert "opentimestamps: skipped" in report.headline
 
 

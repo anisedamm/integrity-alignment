@@ -170,12 +170,15 @@ it, increasingly hands-off:
    every commit. Enable with `git config core.hooksPath hooks` (needs
    `pip install opentimestamps-client`). It only *stamps* (never commits), so it
    cannot recurse.
-3. **CI** — a workflow that runs the anchor on push; fully server-side, no local
-   tools needed.
-
-(A Claude Code *web* session can also run it via a SessionStart hook, but that is
-just mechanism #1/#2 fired on session start - still the repo carrying the
-behaviour, not an assistant remembering.)
+3. **CI** — `.github/workflows/anchor.yml` runs the anchor server-side, with no
+   local tools needed. It fires only when `authorship_ledger.json` changes,
+   regenerates the manifest, OpenTimestamps-stamps it, and commits the manifest +
+   proof back (loop-safe: the commit-back never touches the ledger path).
+4. **Claude Code web SessionStart hook** — `.claude/hooks/session-start.sh`
+   (registered in `.claude/settings.json`) auto-anchors when a *web* session
+   starts, best-effort, never failing the session. This is mechanism #1 fired on
+   session start - still the **repo** carrying the behaviour, not an assistant
+   remembering.
 
 ---
 
