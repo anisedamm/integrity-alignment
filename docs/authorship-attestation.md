@@ -108,6 +108,12 @@ originator it descends from, and the whole mirror is tamper-evident in the
 append-only ledger. What the system asserts is *"built by X, sourced from you"*;
 what it protects is *you as the source*.
 
+For **co-authored** works the model generalises beyond a single originator:
+`register_contribution` records each contributor's claim (their identity, `role`,
+and claimed contribution over the shared work) as its own chained, tamper-evident
+attestation, and `contributors(work_id)` lists them - so joint authorship is
+provable and a contribution dispute has an ordered, signed record.
+
 ---
 
 ## 4. The output that makes it "ultimate": portable proof bundles

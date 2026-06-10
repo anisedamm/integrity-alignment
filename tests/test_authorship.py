@@ -93,6 +93,44 @@ def test_register_concept_requires_exactly_one_of_content_or_digest():
         a.register_concept(record_id="x", originator="anise.damm", digest="not-a-digest")
 
 
+def test_multi_author_contributions_are_recorded_and_provable():
+    a = Authorship()
+    a.register_concept("a co-authored framework", record_id="work", originator="anise.damm", created_on="2026-06-01")
+    a.register_contribution(
+        "anise's core design", record_id="contrib-1", work_id="work",
+        contributor="anise.damm", role="author", created_on="2026-06-02",
+    )
+    a.register_contribution(
+        "the implementation", record_id="contrib-2", work_id="work",
+        contributor="claude", role="constructor", created_on="2026-06-03",
+    )
+    a.register_contribution(
+        "review and edits", record_id="contrib-3", work_id="work",
+        contributor="someone.else", role="editor", created_on="2026-06-04",
+    )
+
+    contributors = a.contributors("work")
+    assert [(c["contributor"], c["role"]) for c in contributors] == [
+        ("anise.damm", "author"),
+        ("claude", "constructor"),
+        ("someone.else", "editor"),
+    ]
+    # Each contribution is its own provable, tamper-evident attestation.
+    assert a.verify_ledger() == []
+    assert Authorship.verify(a.prove("contrib-2")) == []
+
+
+def test_manifest_renders_contributions():
+    a = Authorship()
+    a.register_concept("work", record_id="w", originator="anise.damm", created_on="2026-06-01")
+    a.register_contribution(
+        "part", record_id="c1", work_id="w", contributor="claude", role="constructor",
+        created_on="2026-06-02",
+    )
+    text = a.manifest_text(generated_on="2026-06-10")
+    assert "contributor: claude (constructor); to: w" in text
+
+
 def test_save_load_roundtrip_preserves_proofs(tmp_path):
     a = seeded()
     path = tmp_path / "authorship.json"

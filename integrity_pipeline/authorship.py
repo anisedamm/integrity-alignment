@@ -102,6 +102,41 @@ class Authorship:
             derived_from=derived_from, created_on=created_on or _today(), signature=signature,
         )
 
+    def register_contribution(
+        self,
+        content,
+        *,
+        record_id: str,
+        work_id: str,
+        contributor: str,
+        role: str,
+        created_on: str | None = None,
+        signature: str = "",
+    ) -> Attestation:
+        """Record one CONTRIBUTOR's claimed contribution to a shared work.
+
+        For co-authored works: each contributor's claim (their role + claimed
+        contribution over the shared work) is its own chained, tamper-evident
+        attestation, so joint authorship is provable.
+        """
+        return self.ledger.attest_contribution(
+            content, record_id=record_id, work_id=work_id, contributor=contributor,
+            role=role, created_on=created_on or _today(), signature=signature,
+        )
+
+    def contributors(self, work_id: str) -> list[dict]:
+        """The recorded contributors to `work_id` - who, what role, when."""
+        return [
+            {
+                "contributor": c.originator,
+                "role": c.role,
+                "record_id": c.record_id,
+                "content_digest": c.raw_digest,
+                "created_on": c.created_on,
+            }
+            for c in self.ledger.contributions_to(work_id)
+        ]
+
     # --- prove / verify --------------------------------------------------
 
     def prove(self, record_id: str) -> dict:
@@ -131,6 +166,7 @@ class Authorship:
                 "originator": e.originator,
                 "constructor": e.constructor,
                 "derived_from": e.derived_from,
+                "role": e.role,
                 "content_digest": e.raw_digest,
                 "created_on": e.created_on,
                 "source": self.ledger.attributed_source(e.record_id),
@@ -164,6 +200,15 @@ class Authorship:
             "",
         ]
         for i, e in enumerate(m["entries"], 1):
+            if e["kind"] == "contribution":
+                line = (
+                    f"{i}. [contribution] {e['record_id']!r} - contributor: "
+                    f"{e['originator']} ({e['role']}); to: "
+                    f"{', '.join(map(str, e['derived_from']))}"
+                )
+                lines.append(line)
+                lines.append(f"     content: {e['content_digest']}; date: {e['created_on']}")
+                continue
             line = (
                 f"{i}. [{e['kind']}] {e['record_id']!r} - source (originator): "
                 f"{e['originator']}; built by: {e['constructor']}"

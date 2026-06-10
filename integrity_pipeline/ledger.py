@@ -42,6 +42,7 @@ _CHAINED_FIELDS = (
     "originator",
     "constructor",
     "derived_from",
+    "role",
     "created_on",
     "signature",
     "prev_hash",
@@ -52,11 +53,12 @@ _CHAINED_FIELDS = (
 class Attestation:
     seq: int
     record_id: str
-    kind: str           # "concept" | "construction" | "attestation"
+    kind: str           # "concept" | "construction" | "contribution" | "attestation"
     raw_digest: str
     originator: str     # the human SOURCE of the original knowledge
     constructor: str    # the building agent (a provenance fact, NOT an owner)
     derived_from: list  # record_ids this was built from (lineage back to source)
+    role: str           # for a contribution: the contributor's role (author/editor/...)
     created_on: str
     signature: str
     prev_hash: str
@@ -91,6 +93,7 @@ class AttestationLedger:
         kind: str = "attestation",
         constructor: str = "",
         derived_from=None,
+        role: str = "",
         signature: str = "",
     ) -> Attestation:
         """Append an attestation, linking it to the current head.
@@ -106,6 +109,7 @@ class AttestationLedger:
             "originator": originator,
             "constructor": constructor or originator,
             "derived_from": list(derived_from or []),
+            "role": role,
             "created_on": created_on,
             "signature": signature,
             "prev_hash": self.head,
@@ -150,6 +154,34 @@ class AttestationLedger:
             originator=originator, constructor=constructor, derived_from=derived_from,
             created_on=created_on, signature=signature,
         )
+
+    def attest_contribution(
+        self,
+        content,
+        *,
+        record_id: str,
+        work_id: str,
+        contributor: str,
+        role: str,
+        created_on: str,
+        signature: str = "",
+    ) -> Attestation:
+        """Attest one CONTRIBUTOR's claimed contribution to a shared `work_id`.
+
+        Each contributor's claim is its own chained, tamper-evident entry
+        (kind="contribution", originator = the contributor, role = their role),
+        linked to the work - so joint authorship is provable and a contribution
+        dispute has an ordered, signed record.
+        """
+        return self.append(
+            record_id=record_id, raw_digest=raw_digest(content), kind="contribution",
+            originator=contributor, constructor=contributor, derived_from=[work_id],
+            role=role, created_on=created_on, signature=signature,
+        )
+
+    def contributions_to(self, work_id: str) -> list[Attestation]:
+        """All contribution attestations naming `work_id`, in ledger order."""
+        return [e for e in self._entries if e.kind == "contribution" and work_id in e.derived_from]
 
     def all(self) -> list[Attestation]:
         return list(self._entries)
