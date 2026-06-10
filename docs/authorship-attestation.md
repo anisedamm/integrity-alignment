@@ -1,0 +1,160 @@
+# Authorship attestation — the "this was mine first" layer (design)
+
+> Status: **design + foundation in progress.** The content-fixation primitive
+> (`integrity_pipeline/canonical.py`) is built; the cryptographic authorship,
+> append-only ledger, and external anchoring are specified here and built in
+> phases. This document is the full picture and the honest limits.
+
+The provenance pipeline (P1/P2/P3) protects *rights and attribution within the
+system*. This layer adds **defensible authorship and precedence** — evidence
+that an original work was *yours, exactly this, before anyone else* — strong
+enough to stand up to a stranger's independent verification.
+
+---
+
+## 1. "Mine first" decomposes into four independent claims
+
+Every authorship/priority claim secretly bundles four assertions, each needing a
+*different* primitive. Conflating them is why most schemes are weak.
+
+| Claim | Question | Primitive | Status |
+|-------|----------|-----------|--------|
+| **WHAT** | exactly *this* content | content hash over canonical bytes | **built** (`canonical.py`) |
+| **WHO** | *I* made it | asymmetric signature (Ed25519) | phase 2 |
+| **WHEN** | *before* anyone else | external timestamp you cannot back-date | phase 4 |
+| **UNCHANGED** | the record was not edited later | append-only hash chain | phase 3 |
+
+The strength of the whole is the *weakest* claim. Homemade schemes usually nail
+WHAT and WHO and fail WHEN and UNCHANGED — the two that actually win disputes.
+
+---
+
+## 2. Threat model — what it must survive
+
+1. **Plagiarist copies, claims authorship** → your signature + earlier timestamp.
+2. **Forger back-dates a fake** → defeated *only* by a timestamp source you
+   cannot back-date (your own clock/DB is worthless as evidence).
+3. **Tamperer edits the ledger later** → append-only hash chain breaks on edit.
+4. **Key thief signs as you** → hardware key custody + *timestamped* old
+   signatures stay valid past a later compromise.
+5. **Independent creation** (someone genuinely reinvents it later) →
+   **not defeatable, by design.** You prove *you had it at T*, never that they
+   copied. Priority ≠ exclusivity.
+
+"Maximum integrity" = defeating the system requires breaking **all four**
+primitives at once (forge Ed25519 **and** rewrite a hash chain **and** back-date
+Bitcoin/TSA). Each is independently infeasible.
+
+---
+
+## 3. The layers
+
+- **WHAT — content fixation.** `canonical.py`: canonicalize (NFC unicode,
+  normalized line endings, sorted-key JSON for structured data) → SHA-256 (and
+  optionally SHA3-256 for algorithm agility). Always computed from content,
+  never trusted from the caller. The digest can be published/timestamped without
+  revealing the work.
+- **WHO — non-repudiation.** Replace the demo HMAC (a *shared secret* = tamper
+  evidence only) with **Ed25519**: sign with a private key only you hold; anyone
+  verifies with your public key. Bind `originator` + `created_on` + the content
+  digest into the signed payload, so forging your authorship is detectable. Keep
+  the private key in **hardware**; record key-id + validity windows so rotation
+  does not invalidate correctly-signed history.
+- **UNCHANGED — append-only ledger.** A separate, immutable, hash-chained
+  ledger of attestations: each entry `{payload, signature, prev_hash, hash}`,
+  written once, never edited. The mutable gate-*verdict* stays a derived
+  projection (see §5). Git itself is already a signed Merkle DAG — `git commit
+  -S` + a public remote gives WHO + UNCHANGED + an independent WHEN for free.
+- **WHEN — external anchoring.** Anchor the ledger head hash to **OpenTimestamps
+  (Bitcoin)** and/or an **RFC-3161 TSA**. Bitcoin's proof-of-work makes "existed
+  before block N" effectively impossible to back-date, with no one's permission.
+
+---
+
+## 4. The output that makes it "ultimate": portable proof bundles
+
+The deliverable is not a database row but a **self-contained proof** anyone can
+verify with standard open tools, *without trusting this software*:
+
+```
+{ content (or its hash),
+  ed25519_signature, author_public_key,
+  rfc3161_token + opentimestamps_proof,   # WHEN, trustlessly
+  prev_hash … merkle_root }                # UNCHANGED
+```
+
+Verification independence is the line between "a thing I assert" and "a thing
+the universe can check."
+
+---
+
+## 5. How it maps onto the existing system (integration seams)
+
+From the readiness audit — the foundation is well-shaped:
+
+- **Signing seam (clean).** `verify_signature(block, entry) -> bool|None` is
+  injected through `gate_provenance` → `gate_batch` → `resweep` →
+  `quarantine.backfill`; `default_verify_signature` dispatches on
+  `authenticity_scheme`. Adding an `"ed25519"` branch is purely additive.
+  *To close:* thread the verifier through `run_pipeline`; stop `derive_provenance`
+  from minting its own signature (the **author** signs, not the pipeline).
+- **Schema.** Add `originator` + `created_on` to `BOUND_FIELDS` (a signature
+  **version bump** — old signatures stop verifying by design) and update fixtures.
+- **Store → ledger.** `ProvenanceStore` is a mutable dict (overwrite on re-add,
+  in-place verdict edits in `resweep`). Do **not** immutabilize verdicts; add a
+  *separate* append-only attestation ledger and keep the verdict a derived view.
+- **Registry.** Public keys live in a dedicated **author-key registry** (never
+  co-located with signing secrets); the trusted-source registry gains an author
+  identity → public-key binding.
+- **Content hash.** Compute `integrity_digest` via `canonical.content_digest` at
+  ingest and in `derive_provenance` — never inside the pure gate (it has no
+  content).
+- **Dependency.** Ed25519 needs `cryptography` (or PyNaCl) added to
+  `requirements.txt` / `pyproject.toml`; manylinux wheels keep the 3.10–3.12 CI
+  matrix green.
+
+---
+
+## 6. Build plan (strongest-first, phased)
+
+1. **Foundation** *(in progress)* — content canonicalization + hashing
+   (`canonical.py`, done); a proprietary `LICENSE` + `NOTICE`; this design doc.
+2. **Authorship** — Ed25519 verifier + signer, `originator`/`created_on` bound
+   in, author-key registry, gate recognises + stamps + defends your authored
+   records; thread the verifier through `run_pipeline`.
+3. **Immutability** — append-only hash-chained attestation ledger; `resweep`
+   re-verifies it; verdict stays a projection.
+4. **Anchoring** — OpenTimestamps + RFC-3161 anchoring of the ledger head;
+   export portable proof bundles.
+5. **Legal track (owner action, outside code)** — register copyright on
+   important works; trademark the *name*; use defensive publication for original
+   methods; sign git commits (`git commit -S`).
+
+---
+
+## 7. The hard limits — stated plainly
+
+1. **Priority ≠ exclusivity.** You can prove *you* had it at T; never that
+   another person copied rather than independently created. Honest by design.
+2. **Ideas are not ownable** — only your *expression* and its precedence. No
+   system, legal or cryptographic, restricts use of a concept itself.
+3. **First *relative to evidence*, not first in the universe.** An earlier valid
+   anchor by someone else is earlier; the system is symmetric.
+4. **Custody is the soft underbelly.** A leaked private key breaks authorship;
+   hardware custody + timestamped signatures are the defense.
+5. **Crypto produces evidence, not judgment.** It makes facts unforgeable;
+   people and courts still decide meaning — the same discipline as the rest of
+   this project: gate the checkable, attest the provable, reserve judgment for
+   humans.
+6. **Not a substitute for copyright registration** if you need to litigate; it
+   is the contemporaneous evidence that makes registration and enforcement
+   credible.
+
+---
+
+## The through-line
+
+> The pipeline already refuses to assume legitimacy, originality, or rights.
+> This layer refuses to assume authorship too — it makes "this was mine, exactly
+> this, as of this date" a fact a stranger can verify and a forger cannot fake,
+> while staying honest that precedence is not a monopoly on the idea.
