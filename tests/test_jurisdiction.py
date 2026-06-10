@@ -118,3 +118,15 @@ def test_derivation_with_no_common_jurisdiction_is_refused():
             [a, b], registry=REGISTRY, record_id="d", source_id="internal-derived",
             integrity_digest="sha256:x", attribution=["a", "b"],
         )
+
+
+def test_derivation_treats_empty_parent_jurisdiction_as_nowhere():
+    # Regression: a parent cleared NOWHERE ([]) must not widen to global and let
+    # the derivative inherit the other parent's scope.
+    a = block("a", jurisdiction=["US"])
+    nowhere = StoredRecord("b", block("b", jurisdiction=[]), Verdict.PASS, ever_admitted=True)
+    with pytest.raises(ValueError, match="jurisdiction"):
+        derive_provenance(
+            [a, nowhere], registry=REGISTRY, record_id="d", source_id="internal-derived",
+            integrity_digest="sha256:x", attribution=["a", "b"],
+        )

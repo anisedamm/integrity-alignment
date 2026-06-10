@@ -23,7 +23,6 @@ re-gating nor P3 back-tracing is possible.
 from __future__ import annotations
 
 import json
-from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -141,36 +140,50 @@ def resweep(
 ) -> SweepReport:
     """Re-gate every stored record against the current registry and rights.
 
-    Returns the verdict changes since each record was last evaluated. A source
-    revoked in `registry`, or an authorization/consent revoked or expired per
-    `resolve_ref`, flips its records PASS -> BLOCKED; with `propagate_taint`,
-    records derived from a now-revoked record are revoked too (transitively
-    along `derived_from`). The store is updated in place.
+    Returns the *net* verdict change per record since it was last evaluated. A
+    source revoked in `registry`, or an authorization/consent revoked or expired
+    per `resolve_ref`, flips its records PASS -> BLOCKED; with `propagate_taint`,
+    any record whose lineage (`derived_from`) includes a currently-non-PASS
+    record is itself BLOCKED.
+
+    Taint is computed from the *current* verdict state, not just this sweep's
+    deltas, so it is idempotent: a derivative whose ancestor stays blocked stays
+    tainted on every subsequent sweep instead of silently re-admitting itself.
+    The store is updated in place.
     """
-    changes: list[SweepChange] = []
+    old = {rec.record_id: rec.verdict for rec in store.all()}
 
-    # 1. Re-gate each stored block against the live registry and rights.
+    # 1. Re-gate each record against its own provenance (own-validity verdict).
     for rec in store.all():
-        result = gate_provenance(rec.block, registry, verify_signature, resolve_ref)
-        if result.verdict is not rec.verdict:
-            changes.append(SweepChange(rec.record_id, rec.verdict, result.verdict, "re-gated"))
-            store._set_verdict(rec.record_id, result.verdict)
+        store._set_verdict(rec.record_id, gate_provenance(rec.block, registry, verify_signature, resolve_ref).verdict)
 
-    # 2. Propagate taint down the lineage: a derivative cannot outlive its input.
+    # 2. Taint to a fixpoint over the current state: a derivative cannot be
+    #    cleaner than any of its (transitive) inputs.
+    taint_reason: dict[str, str] = {}
     if propagate_taint:
-        frontier = deque(c.record_id for c in changes if c.new is not Verdict.PASS)
-        seen = set(frontier)
-        while frontier:
-            ancestor = frontier.popleft()
-            for dep_id in store.dependents(ancestor):
-                dep = store.get(dep_id)
-                if dep is not None and dep.verdict is Verdict.PASS:
-                    changes.append(
-                        SweepChange(dep_id, Verdict.PASS, Verdict.BLOCKED, f"tainted by {ancestor}")
-                    )
-                    store._set_verdict(dep_id, Verdict.BLOCKED)
-                    if dep_id not in seen:
-                        seen.add(dep_id)
-                        frontier.append(dep_id)
+        changed = True
+        while changed:
+            changed = False
+            for rec in store.all():
+                if rec.verdict is not Verdict.PASS:
+                    continue
+                bad_parent = next(
+                    (
+                        p
+                        for p in (rec.block.get("derived_from") or [])
+                        if (store.get(p) is not None and store.get(p).verdict is not Verdict.PASS)
+                    ),
+                    None,
+                )
+                if bad_parent is not None:
+                    store._set_verdict(rec.record_id, Verdict.BLOCKED)
+                    taint_reason[rec.record_id] = f"tainted by {bad_parent}"
+                    changed = True
 
+    # 3. Record only net changes (old -> new), with the right reason.
+    changes = [
+        SweepChange(rec.record_id, old[rec.record_id], rec.verdict, taint_reason.get(rec.record_id, "re-gated"))
+        for rec in store.all()
+        if rec.verdict is not old[rec.record_id]
+    ]
     return SweepReport(changes)

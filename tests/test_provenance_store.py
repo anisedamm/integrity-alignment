@@ -113,6 +113,26 @@ def test_resweep_taints_derivatives_of_a_revoked_record():
     assert reasons["c"] == "tainted by b"
 
 
+def test_taint_is_idempotent_across_repeated_sweeps():
+    # Regression: a tainted derivative with its own valid source must NOT silently
+    # re-admit itself on the next sweep while its ancestor stays blocked.
+    a = make_block("a")
+    b = make_block("b", source_id="ingest-b", derived_from=["a"])
+    c = make_block("c", source_id="ingest-b", derived_from=["b"])
+    store = admitted_store(a, b, c)
+
+    registry = fresh_registry()
+    registry["ingest-a"] = {**registry["ingest-a"], "status": "revoked"}
+    resweep(store, registry)
+    assert all(store.get(r).verdict is Verdict.BLOCKED for r in ("a", "b", "c"))
+
+    # Second sweep, same (revoked) registry: nothing should change, and the
+    # derivatives must stay BLOCKED, not flip back to PASS.
+    report2 = resweep(store, registry)
+    assert report2.changes == []
+    assert all(store.get(r).verdict is Verdict.BLOCKED for r in ("a", "b", "c"))
+
+
 def test_taint_propagation_can_be_disabled():
     a = make_block("a")
     b = make_block("b", source_id="ingest-b", derived_from=["a"])  # own valid source

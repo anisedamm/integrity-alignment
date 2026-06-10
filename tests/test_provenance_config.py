@@ -34,6 +34,13 @@ def test_missing_block_falls_back_to_defaults():
     assert cfg.similarity_high == 0.3 and cfg.min_history == 20
 
 
+def test_explicit_null_value_falls_back_to_default_not_crash():
+    cfg = ProvenanceAuditConfig.from_data(
+        {"provenance_audit_config": {"similarity_high": {"value": None}}}
+    )
+    assert cfg.similarity_high == 0.3  # default, not a TypeError
+
+
 def test_provenance_thresholds_are_review_enforced():
     # The new block is governed exactly like proxies/audit_config.
     overdue = reviews_overdue(PROXY_REGISTRY, as_of=date(2027, 1, 1))

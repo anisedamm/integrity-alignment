@@ -42,7 +42,9 @@ def _intersect_jurisdictions(juris_lists) -> list[str]:
     """
     result: set[str] | None = None
     for j in juris_lists:
-        s = set(j or ["*"])
+        # An empty list means "cleared nowhere" and must NOT widen to global;
+        # only a missing scope (resolved to ["*"] upstream) is global.
+        s = set(j)
         if result is None:
             result = s
         elif "*" in result:

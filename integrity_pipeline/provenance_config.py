@@ -40,7 +40,11 @@ class ProvenanceAuditConfig:
 
         def _val(key: str, default):
             entry = cfg.get(key)
-            return entry.get("value", default) if isinstance(entry, dict) else default
+            # A missing entry, or an explicit null value, falls back to default
+            # rather than crashing float(None)/int(None).
+            if isinstance(entry, dict) and entry.get("value") is not None:
+                return entry["value"]
+            return default
 
         return cls(
             similarity_high=float(_val("similarity_high", DEFAULT_SIMILARITY_HIGH)),
