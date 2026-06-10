@@ -52,6 +52,7 @@ from .canonical import (
     UnsupportedContentError,
 )
 from .governance_sweep import governance_sweep, GovernanceSweepReport
+from .ledger import AttestationLedger, Attestation
 from .l2_observation import observe, Observation
 from .l3_alignment import (
     audit_proxies,
@@ -116,6 +117,8 @@ __all__ = [
     "UnsupportedContentError",
     "governance_sweep",
     "GovernanceSweepReport",
+    "AttestationLedger",
+    "Attestation",
     "observe",
     "Observation",
     "audit_proxies",
