@@ -19,6 +19,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
+from .canonical import raw_digest
 from .ledger import AttestationLedger, Attestation
 from .proof import build_proof, verify_proof
 
@@ -38,13 +39,49 @@ class Authorship:
     # --- register --------------------------------------------------------
 
     def register_concept(
-        self, content, *, record_id: str, originator: str, created_on: str | None = None, signature: str = ""
+        self,
+        content=None,
+        *,
+        record_id: str,
+        originator: str,
+        digest: str | None = None,
+        created_on: str | None = None,
+        signature: str = "",
     ) -> Attestation:
-        """Record ORIGINAL KNOWLEDGE - the originator is its source (and builder)."""
-        return self.ledger.attest_concept(
-            content, record_id=record_id, originator=originator,
+        """Record ORIGINAL KNOWLEDGE - the originator is its source (and builder).
+
+        Provide `content` (its exact-content hash is computed and recorded; the
+        content itself is never stored in the ledger), or a pre-computed `digest`
+        (so the content is never even seen by the system). The digest path is a
+        private, dated **precedence record for an unpublished idea** - the "sealed
+        envelope done right": commit the hash now, reveal the content later with
+        `reveal_matches` to prove it is the one you committed.
+        """
+        if (content is None) == (digest is None):
+            raise ValueError("provide exactly one of `content` or `digest`")
+        if content is not None:
+            return self.ledger.attest_concept(
+                content, record_id=record_id, originator=originator,
+                created_on=created_on or _today(), signature=signature,
+            )
+        algo, _, hexpart = str(digest).partition(":")
+        if not algo or not hexpart:
+            raise ValueError(f"malformed digest {digest!r} (expected algo:hash)")
+        return self.ledger.append(
+            record_id=record_id, raw_digest=digest, kind="concept",
+            originator=originator, constructor=originator,
             created_on=created_on or _today(), signature=signature,
         )
+
+    def reveal_matches(self, record_id: str, content) -> bool:
+        """True iff `content` is the one committed under `record_id`.
+
+        The reveal check for a hash-committed concept: recomputes the exact-content
+        digest and compares it to what was registered - proving the content you now
+        disclose is precisely the one whose hash was dated in the ledger.
+        """
+        att = self.ledger.latest(record_id)
+        return att is not None and att.raw_digest == raw_digest(content)
 
     def register_construction(
         self,

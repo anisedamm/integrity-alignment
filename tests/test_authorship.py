@@ -61,6 +61,38 @@ def test_manifest_flags_tampering(tmp_path):
     assert "TAMPERED" in a.manifest_text(generated_on="2026-06-10")
 
 
+def test_concept_commitment_by_digest_keeps_content_private_then_reveals():
+    from integrity_pipeline import raw_digest
+
+    secret = "an unpublished original idea i am not ready to disclose"
+    a = Authorship()
+    # Commit only the hash - the content is never given to the system.
+    a.register_concept(record_id="secret-1", originator="anise.damm",
+                       digest=raw_digest(secret), created_on="2026-06-01")
+
+    # The manifest carries the digest and date, never the content.
+    m = a.manifest(generated_on="2026-06-10")
+    assert m["entries"][0]["content_digest"] == raw_digest(secret)
+
+    # Later, revealing the true content proves it is the committed one.
+    assert a.reveal_matches("secret-1", secret) is True
+    assert a.reveal_matches("secret-1", "a different idea entirely") is False
+    # And it is provable/verifiable like any record.
+    assert Authorship.verify(a.prove("secret-1")) == []
+
+
+def test_register_concept_requires_exactly_one_of_content_or_digest():
+    import pytest
+
+    a = Authorship()
+    with pytest.raises(ValueError):
+        a.register_concept(record_id="x", originator="anise.damm")  # neither
+    with pytest.raises(ValueError):
+        a.register_concept("c", record_id="x", originator="anise.damm", digest="sha256:ab")  # both
+    with pytest.raises(ValueError):
+        a.register_concept(record_id="x", originator="anise.damm", digest="not-a-digest")
+
+
 def test_save_load_roundtrip_preserves_proofs(tmp_path):
     a = seeded()
     path = tmp_path / "authorship.json"

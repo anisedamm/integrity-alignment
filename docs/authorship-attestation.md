@@ -220,7 +220,11 @@ timestamp authority, or a courtroom" surfaced these, highest-leverage first:
    single repo-state root hash, so one anchor fixes the whole corpus at a date.
 9. **Defensive-publication automation + a private original-concepts registry**
    (concept digest → earliest anchor date) to establish prior art and precedence
-   even for unpublished ideas.
+   even for unpublished ideas. *(The private concept-registry / commit-by-hash is
+   done — `Authorship.register_concept(digest=...)` records a concept by its hash
+   without disclosing the content, and `reveal_matches` proves a later reveal is
+   the committed one: the "sealed envelope done right". Automated public
+   disclosure to a durable venue remains an owner action.)*
 
 > Sandbox note: Ed25519 cannot execute in the current build environment (the
 > `cryptography` backend fails to load), so phase 2's asymmetric crypto is
