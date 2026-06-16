@@ -91,6 +91,27 @@ def l2(ref, batch):       return observe(ref, batch)  # never blocks
 def l3(history):          return audit_proxies("proxy_registry.yaml", history)
 ```
 
+### Alignment governance (and why authorship lives here)
+
+L3's discipline now also points at itself. Three gaps the first cut left open are
+closed:
+
+- **The audit's own thresholds are registered**, not buried — `audit_config` in
+  `proxy_registry.yaml`, read by `AuditConfig.from_registry` (you can't audit the
+  auditor, but its knobs no longer hide from the registry).
+- **The objective is computed, not stipulated** — `objective.py` measures the
+  realised objective (recall) so L3 judges a measured value, direction-aware for
+  lower-is-better goals.
+- **Reviews are enforced** — `governance.reviews_overdue` turns each `review_due`
+  into a gate; a lapsed review fails CI. Sensitive lines carry a
+  **two-person rule** (`requires_two_person`), and `governance.under_attributed`
+  flags any rule resting on a single signature.
+
+The objective every proxy stands for is **integrity** — informational *and*
+intellectual. That is why the authorship framework below is not a bolt-on: it is
+L3's objective made first-class, governed under the same registry and cadence
+(`authorship_audit_config`). One governance, two halves of one integrity.
+
 ## Authorship & IP framework
 
 `authorship/` is an **active recorder** that protects *"this was mine first"*. It

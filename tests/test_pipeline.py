@@ -99,15 +99,15 @@ def _history(proxy_id: str, n: int, aligned: bool) -> pd.DataFrame:
 
 def test_l3_no_alarm_when_proxy_tracks_objective():
     hist = _history("null_rate_lt_2pct", n=100, aligned=True)
-    assert audit_proxies(REGISTRY, hist) == []
+    assert audit_proxies(REGISTRY, hist).alarms == []
 
 
 def test_l3_alarms_on_goodhart_drift():
     hist = _history("null_rate_lt_2pct", n=100, aligned=False)
-    alarms = audit_proxies(REGISTRY, hist)
-    assert len(alarms) == 1
-    assert alarms[0].proxy_id == "null_rate_lt_2pct"
-    assert "drifting" in alarms[0].verdict
+    result = audit_proxies(REGISTRY, hist)
+    assert len(result.alarms) == 1
+    assert result.alarms[0].proxy_id == "null_rate_lt_2pct"
+    assert "drifting" in result.alarms[0].verdict
 
 
 # --- Orchestration --------------------------------------------------------
@@ -121,14 +121,44 @@ def test_pipeline_blocks_at_l1_and_skips_rest():
     assert "BLOCKED at L1" in report.headline
 
 
+def _healthy_history_all_proxies(n: int = 100) -> pd.DataFrame:
+    """Aligned, fully-covered history for every registered proxy, direction-aware."""
+    rng = np.random.default_rng(7)
+    specs = [
+        ("null_rate_lt_2pct", ">=", 0.85),
+        ("dup_rate_lt_1pct", ">=", 0.95),
+        ("score_in_range", "<=", 0.05),
+    ]
+    frames = []
+    for pid, direction, target in specs:
+        passed = rng.integers(0, 2, n).astype(bool)
+        if direction == ">=":
+            metric = np.where(passed, target + 0.05, target - 0.05)
+        else:  # lower-is-better: passing -> below the line (meets the objective)
+            metric = np.where(passed, target - 0.02, target + 0.05)
+        frames.append(
+            pd.DataFrame(
+                {
+                    "proxy_id": pid,
+                    "proxy_passed": passed,
+                    "true_metric": metric + rng.normal(0, 0.005, n),
+                    "target_value": target,
+                    "target_direction": direction,
+                }
+            )
+        )
+    return pd.concat(frames, ignore_index=True)
+
+
 def test_pipeline_full_run_healthy():
     ref = make_batch(seed=1)
     cur = make_batch(seed=2)
-    hist = _history("null_rate_lt_2pct", n=100, aligned=True)
+    hist = _healthy_history_all_proxies()
     report = run_pipeline(cur, reference=ref, history=hist, registry_path=REGISTRY)
     assert report.integrity.passed
     assert report.observation is not None
-    assert report.alignment_alarms == []
+    assert report.alignment.alarms == []
+    assert report.alignment.fully_covered          # every proxy had enough history
     assert "tracking their objectives" in report.headline
 
 

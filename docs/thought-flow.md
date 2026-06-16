@@ -62,6 +62,47 @@ The fix was not to re-run the proxy that lied, but to verify against the
 *actual* CI condition (running from outside the repo root) and to make the
 import robust via `pyproject.toml`.
 
+## 6. Three gaps the first cut left open — and closing them
+
+The first alignment layer applied its discipline to *other people's* thresholds
+but quietly exempted three of its own. Each gap is the same failure the layer
+exists to catch, so each fix is the layer turned on itself.
+
+1. **The auditor's own thresholds were buried.** `min_correlation`,
+   `max_green_target_gap`, `min_history` were module constants — "an
+   unattributed threshold is a liability", committed by the code built to
+   prevent it. They now live in the registry's `audit_config` block, attributed
+   and review-bound (`AuditConfig.from_registry`). This does not make the auditor
+   self-auditing — nothing audits the auditor — it stops the *regress* from
+   hiding. The proxy regress bottoms out in human judgement, in the open.
+2. **The objective was stipulated, not measured.** L3 back-tested against a
+   `true_metric` a caller typed in — another assertion. `objective.py` now
+   *computes* the realised objective (recall from labels + scores), so L3 judges
+   a measured value. Declared alignment → verified alignment. And the audit is
+   direction-aware: a lower-is-better objective (calibration error) is judged
+   correctly rather than inverted.
+3. **`review_due` was inert.** Every threshold named a review date nothing read;
+   a lapsed review is its own false green. `governance.reviews_overdue` turns
+   each date into a gate, so CI goes red the day a line stops being re-justified.
+
+## 7. The alignment *is* integrity — and authorship is the same shape
+
+The objective these proxies stand for is not an arbitrary metric: it is
+**integrity**. Informational integrity (the data is what it claims to be) and
+intellectual integrity (its provenance and authorship hold) are the target the
+green gate is only ever a proxy for. That is why the authorship framework is not
+a separate concern bolted on — it is L3's objective made first-class. So the
+authorship thresholds (recognition, restatement) are registered in the same
+registry (`authorship_audit_config`) and answer to the same review cadence: one
+governance, two halves of one integrity.
+
+A threshold is also *authored*, often by more than one person. The sensitive
+lines — the auditor's own knobs, the recognition line a human and a mirror
+co-wrote — carry a **two-person rule** (`requires_two_person`): if a rule rests
+on a single signature, `governance.under_attributed` flags it. Authorship of the
+rule itself must be real, not nominal — the multi-collaborator case of "never let
+a verdict masquerade as understanding".
+
 ## The through-line
 
 > A check is a proxy. A threshold is an authored approximation of "true",

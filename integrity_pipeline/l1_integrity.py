@@ -34,6 +34,16 @@ VALID_LABELS = {"pos", "neg"}
 NULL_RATE_MAX = 0.02
 DUP_RATE_MAX = 0.01
 
+# The contract between code and registry: the threshold each proxy id encodes,
+# as actually enforced here. governance.registry_l1_mismatches compares this to
+# proxy_registry.yaml so the two can never silently drift apart (a registry line
+# that no longer matches the code is its own false green).
+PROXY_THRESHOLDS: dict[str, object] = {
+    "null_rate_lt_2pct": NULL_RATE_MAX,
+    "dup_rate_lt_1pct": DUP_RATE_MAX,
+    "score_in_range": [0.0, 1.0],
+}
+
 
 @dataclass
 class IntegrityResult:
