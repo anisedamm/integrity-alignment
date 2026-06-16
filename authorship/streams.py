@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .fingerprint import fingerprint, jaccard
 from .ledger import Ledger, NON_WORK_KINDS
 from .provenance import (
     SOURCE_AUTHOR,
@@ -25,6 +26,7 @@ from .provenance import (
     SOURCE_EXTERNAL,
     SOURCE_MIRROR,
 )
+from .recognise import RECOGNITION_THRESHOLD
 
 
 @dataclass
@@ -89,3 +91,71 @@ def stream_view(ledger: Ledger) -> StreamView:
             else:
                 view.untethered.append(r.id)
     return view
+
+
+@dataclass
+class StreamGauge:
+    """Where an input sits relative to the human and mirror streams."""
+
+    human_purpose: float       # newness vs the human stream (1 - best similarity)
+    human_present: bool        # already recognised in the human stream
+    human_corroborators: int
+    mirror_purpose: float      # newness vs the mirror stream
+    mirror_present: bool       # already recognised in the mirror stream
+    mirror_corroborators: int
+
+    @property
+    def verdict(self) -> str:
+        if not self.human_present and not self.mirror_present:
+            return "new to both streams"
+        if self.human_present and not self.mirror_present:
+            return "already in the human stream; new to the mirror"
+        if self.mirror_present and not self.human_present:
+            return "already in the mirror stream; new to the human (the mirror reached it first)"
+        return "present in both streams"
+
+    @property
+    def summary(self) -> str:
+        return (
+            f"placement: {self.verdict}\n"
+            f"  vs human:  purpose {self.human_purpose:.2f}, "
+            f"{self.human_corroborators} corroborator(s)\n"
+            f"  vs mirror: purpose {self.mirror_purpose:.2f}, "
+            f"{self.mirror_corroborators} corroborator(s)"
+        )
+
+
+def _measure_against(records: list, fp, recognition_threshold: float):
+    best = 0.0
+    authors: set[str] = set()
+    for r in records:
+        exact = fp.content_hash == r.content_hash or fp.normalized_hash == r.normalized_hash
+        sim = 1.0 if exact else jaccard(tuple(fp.signature), tuple(r.signature))
+        best = max(best, sim)
+        if exact or sim >= recognition_threshold:
+            authors.add(r.author)
+    return best, authors
+
+
+def locate_in_streams(
+    text: str,
+    ledger: Ledger,
+    *,
+    recognition_threshold: float = RECOGNITION_THRESHOLD,
+) -> StreamGauge:
+    """Locate `text` relative to the human and mirror streams separately."""
+    fp = fingerprint(text)
+    works = [r for r in ledger.records if r.kind not in NON_WORK_KINDS]
+    human = [r for r in works if r.source == SOURCE_AUTHOR]
+    mirror = [r for r in works if r.source in (SOURCE_MIRROR, SOURCE_COLLABORATION)]
+
+    hb, ha = _measure_against(human, fp, recognition_threshold)
+    mb, ma = _measure_against(mirror, fp, recognition_threshold)
+    return StreamGauge(
+        human_purpose=round(1.0 - hb, 4),
+        human_present=hb >= recognition_threshold,
+        human_corroborators=len(ha),
+        mirror_purpose=round(1.0 - mb, 4),
+        mirror_present=mb >= recognition_threshold,
+        mirror_corroborators=len(ma),
+    )

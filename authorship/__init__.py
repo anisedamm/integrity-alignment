@@ -65,7 +65,7 @@ from .truth import assess_truth, marginal_contribution, load_frame, held_record_
 from .coherence import corpus_coherence, CorpusCoherence
 from .mediatype import detect_info_type, KNOWN_INFO_TYPES
 from .certificate import build_certificate, verify_certificate, CertVerification, CERT_FORMAT
-from .streams import stream_view, StreamView
+from .streams import stream_view, locate_in_streams, StreamView, StreamGauge
 from .intent import gauge_input, Gauge, NOISE_THRESHOLD
 from .transcript import (
     journey,
@@ -199,7 +199,9 @@ __all__ = [
     "CERT_FORMAT",
     # two parallel streams (human vs mirror) + intent/noise gauge
     "stream_view",
+    "locate_in_streams",
     "StreamView",
+    "StreamGauge",
     "gauge_input",
     "Gauge",
     "NOISE_THRESHOLD",

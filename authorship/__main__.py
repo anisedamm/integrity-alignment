@@ -33,7 +33,7 @@ from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
 from .intent import gauge_input, NOISE_THRESHOLD
-from .streams import stream_view
+from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
@@ -375,8 +375,11 @@ def cmd_streams(args: argparse.Namespace) -> int:
 
 
 def cmd_gauge(args: argparse.Namespace) -> int:
-    g = gauge_input(_read(args.file), Ledger(args.ledger), noise_threshold=args.threshold)
+    ledger = Ledger(args.ledger)
+    text = _read(args.file)
+    g = gauge_input(text, ledger, noise_threshold=args.threshold)
     print(g.summary)
+    print("  " + locate_in_streams(text, ledger).summary.replace("\n", "\n  "))
     return 0 if g.is_signal else 1
 
 

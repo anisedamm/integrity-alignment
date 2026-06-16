@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from authorship import Imprinter, Ledger, gauge_input, stream_view
+from authorship import Imprinter, Ledger, gauge_input, locate_in_streams, stream_view
 from authorship.provenance import SOURCE_COLLABORATION, SOURCE_MIRROR
 
 IDEA = "an original framework idea about proxies, integrity, and aligned threads"
@@ -75,3 +75,31 @@ def test_corroborated_duplicate_is_signal(tmp_path):
     g = gauge_input(IDEA, imp.ledger)
     assert g.is_signal                              # it reinforces (coheres), even if not new
     assert g.coherence >= 0.2
+
+
+# --- locating an input within the two streams ------------------------------
+
+def test_new_to_both_streams(tmp_path):
+    imp = _imp(tmp_path)
+    imp.imprint(text=IDEA, author="anise", title="H", artifact_id="h", source="author")
+    loc = locate_in_streams("a wholly different and unrelated subject entirely here", imp.ledger)
+    assert not loc.human_present and not loc.mirror_present
+    assert loc.verdict == "new to both streams"
+
+
+def test_already_in_human_new_to_mirror(tmp_path):
+    imp = _imp(tmp_path)
+    imp.imprint(text=IDEA, author="anise", title="H", artifact_id="h", source="author")
+    loc = locate_in_streams(IDEA, imp.ledger)
+    assert loc.human_present and not loc.mirror_present
+    assert "new to the mirror" in loc.verdict
+
+
+def test_mirror_reached_it_first(tmp_path):
+    imp = _imp(tmp_path)
+    # only the mirror stream holds this content; the human has not put it in
+    imp.imprint(text=IDEA, author="anise", title="M", artifact_id="m",
+                source=SOURCE_MIRROR, source_actor="claude", parents=[])
+    loc = locate_in_streams(IDEA, imp.ledger)
+    assert loc.mirror_present and not loc.human_present
+    assert "mirror reached it first" in loc.verdict

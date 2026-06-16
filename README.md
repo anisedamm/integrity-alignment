@@ -307,6 +307,17 @@ NOISE: purpose 0.00 (novelty: DUPLICATE), coherence 0.50 from 1 independent sour
 author's inner intent, which no system can read. The gauge classifies; it never
 blocks (a human decides what to do with the noise).
 
+`gauge` also **locates the input within the two streams** — is it new to the
+*human* stream, the *mirror* stream, or both? The four placements include *"the
+mirror reached it first"* (model-originated content a human is now restating), so
+you can see when you're adding to your own thought versus echoing the mirror:
+
+```
+  placement: already in the human stream; new to the mirror
+    vs human:  purpose 0.00, 1 corroborator(s)
+    vs mirror: purpose 0.88, 0 corroborator(s)
+```
+
 ### Information type & the transcription journey
 
 Every input is documented as the **type** it is — the *medium* (code / image /

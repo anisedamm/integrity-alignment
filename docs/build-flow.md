@@ -600,6 +600,22 @@ information's *functional* contribution, measured; not the author's inner intent
 which no system can read. The gauge classifies; it never blocks - a human still
 decides what to do with the noise.
 
+## Step 32 — Locating an input within the two streams
+
+The streams view and the intent gauge meet here: `locate_in_streams` runs the
+novelty/corroboration measure *against each stream separately*, so a contribution
+is placed - is it new to the **human** stream, the **mirror** stream, or both?
+Four placements, each meaningful: new to both (a genuinely fresh contribution);
+already in the human stream, new to the mirror (the human led); already in the
+mirror stream, new to the human - *"the mirror reached it first"* (model-originated
+content a human is now restating); or present in both. `gauge` prints this
+placement under its signal/noise verdict.
+
+This is the sharpest form of "distinguish input from the mirror's expansion": not
+just *whose* a recorded piece is, but, for incoming information, which of the two
+parallel streams it already belongs to - so a human can see when they are adding
+to their own thought versus echoing the mirror's. Descriptive, never a gate.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced
