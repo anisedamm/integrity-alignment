@@ -362,6 +362,22 @@ time, exactly the way real corroboration works: not asserted at birth, earned as
 others build on it. This is the temporal face of `alignment = purpose x truth`,
 and it is what lets the system reflect knowledge maturing without ever pushing it.
 
+## Step 19 — The accrual log fills itself
+
+Accrual was real but manual - you had to run `accrue`. A record of how knowledge
+settles should not depend on remembering to take readings. `Imprinter(ledger,
+accrual_log=...)` (CLI `--accrue`) now auto-snapshots, on every imprint, the
+alignment of **every piece the imprint affected**: the new piece's baseline, each
+parent that just gained a descendant, and every existing piece this one
+corroborates (independent overlap). A retraction snapshots the targets whose truth
+just collapsed.
+
+So the climb records itself as the corpus grows: imprint a foundational piece, and
+later imprints by others write its rising readings into the log without a manual
+step - the temporal truth of `alignment = purpose x truth` captured automatically,
+still descriptive and still neutral (it observes the accrual, it does not cause
+it).
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

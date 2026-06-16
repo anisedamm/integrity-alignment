@@ -22,11 +22,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from pathlib import Path
+
+from .fingerprint import jaccard
 from .ledger import AuthorshipRecord, Ledger
 from .novelty import NoveltyAssessment, assess_novelty
 from .licenses import at_least_as_restrictive, compose_license, normalize_license
 from .provenance import SOURCE_AUTHOR, SOURCE_COLLABORATION, integrity_warnings
-from .recognise import RecognitionResult, Recogniser
+from .recognise import RECOGNITION_THRESHOLD, RecognitionResult, Recogniser
 from .revocation import RETRACTION_KIND, resweep
 
 
@@ -88,9 +91,44 @@ class ProvenanceAnswer:
 class Imprinter:
     """An active recorder over a single ledger."""
 
-    def __init__(self, ledger: Ledger):
+    def __init__(self, ledger: Ledger, accrual_log: str | Path | None = None):
         self.ledger = ledger
         self.recogniser = Recogniser(ledger)
+        # When set, every imprint auto-records an accrual snapshot for the new
+        # piece AND every existing piece whose alignment just changed - so the
+        # accrual log fills itself as the corpus grows, no manual step needed.
+        self.accrual_log = accrual_log
+
+    @staticmethod
+    def _overlaps(a: AuthorshipRecord, b: AuthorshipRecord) -> bool:
+        return (
+            a.content_hash == b.content_hash
+            or a.normalized_hash == b.normalized_hash
+            or jaccard(tuple(a.signature), tuple(b.signature)) >= RECOGNITION_THRESHOLD
+        )
+
+    def _auto_snapshot(self, record: AuthorshipRecord) -> None:
+        """Snapshot the alignment of every piece this imprint affected."""
+        if not self.accrual_log:
+            return
+        from .accrual import snapshot  # local import: accrual depends on alignment
+
+        affected: set[str] = set()
+        if record.kind == RETRACTION_KIND:
+            affected.update(record.parents)          # the retracted targets collapse
+        else:
+            affected.add(record.id)                  # the new piece's baseline
+            affected.update(record.parents)          # ancestors gained a descendant
+            for other in self.ledger.records:        # pieces this one corroborates
+                if other.kind == RETRACTION_KIND or other.id == record.id:
+                    continue
+                if other.author != record.author and self._overlaps(record, other):
+                    affected.add(other.id)
+        for rid in sorted(affected):
+            try:
+                snapshot(rid, self.ledger, self.accrual_log)
+            except KeyError:
+                pass
 
     def imprint(
         self,
@@ -133,6 +171,7 @@ class Imprinter:
             recorded_at=recorded_at,
             signer=signer,
         )
+        self._auto_snapshot(record)
         return ImprintReceipt(record=record, novelty=novelty, warnings=warnings)
 
     def derive(

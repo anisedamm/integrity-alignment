@@ -365,6 +365,12 @@ influence but not its truth. A retraction collapses accrued truth (a contested
 thread holds none). Nothing here gates: accrual *describes* how the corpus has
 come to rest around a piece, over time.
 
+The log can **fill itself**: imprint or derive with `--accrue` (or
+`Imprinter(ledger, accrual_log=...)`) and every imprint auto-snapshots the
+alignment of every piece it affected — the new piece, each parent that gained a
+descendant, and every piece it corroborates — so the climb is recorded as the
+corpus grows, no manual step needed.
+
 ### Truth as completeness — closer to 1, never 1
 
 Truth here is **not `1` (absolute)**. It is the *proportion of the puzzle

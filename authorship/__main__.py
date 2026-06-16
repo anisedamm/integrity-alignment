@@ -75,8 +75,13 @@ def _signer(args: argparse.Namespace) -> Signer | None:
     return None
 
 
+def _imprinter(args: argparse.Namespace) -> Imprinter:
+    log = "alignment_log.jsonl" if getattr(args, "accrue", False) else None
+    return Imprinter(Ledger(args.ledger), accrual_log=log)
+
+
 def cmd_imprint(args: argparse.Namespace) -> int:
-    imprinter = Imprinter(Ledger(args.ledger))
+    imprinter = _imprinter(args)
     artifact_id = args.id or Path(args.file).stem
     receipt = imprinter.imprint(
         text=_read(args.file),
@@ -101,7 +106,7 @@ def cmd_imprint(args: argparse.Namespace) -> int:
 
 
 def cmd_derive(args: argparse.Namespace) -> int:
-    imprinter = Imprinter(Ledger(args.ledger))
+    imprinter = _imprinter(args)
     artifact_id = args.id or Path(args.file).stem
     receipt = imprinter.derive(
         text=_read(args.file),
@@ -151,7 +156,7 @@ def cmd_recognise(args: argparse.Namespace) -> int:
 
 
 def cmd_retract(args: argparse.Namespace) -> int:
-    imprinter = Imprinter(Ledger(args.ledger))
+    imprinter = _imprinter(args)
     receipt = imprinter.retract(
         target_id=args.target, author=args.author, reason=args.reason,
         signer=_signer(args),
@@ -297,6 +302,7 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--anchor", help="external timestamp anchor (git SHA / TSA / URL)")
     im.add_argument("--sign", action="store_true", help=f"sign with the key at {DEFAULT_KEY}")
     im.add_argument("--key", help="sign with the private key at this path")
+    im.add_argument("--accrue", action="store_true", help="auto-snapshot affected pieces' alignment")
     im.set_defaults(func=cmd_imprint)
 
     kg = sub.add_parser("keygen", help="create a private identity key for signing")
@@ -321,6 +327,7 @@ def build_parser() -> argparse.ArgumentParser:
     dv.add_argument("--license", help="may only tighten the composed parent license")
     dv.add_argument("--sign", action="store_true")
     dv.add_argument("--key")
+    dv.add_argument("--accrue", action="store_true", help="auto-snapshot affected pieces' alignment")
     dv.set_defaults(func=cmd_derive)
 
     at = sub.add_parser("attribute", help="where from / who is the source / is it new")
@@ -337,6 +344,7 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--reason", required=True)
     rt.add_argument("--sign", action="store_true")
     rt.add_argument("--key")
+    rt.add_argument("--accrue", action="store_true", help="auto-snapshot affected pieces' alignment")
     rt.set_defaults(func=cmd_retract)
 
     rs = sub.add_parser("resweep", help="show retracted + lineage-tainted records")
