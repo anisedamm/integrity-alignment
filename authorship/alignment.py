@@ -30,8 +30,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .ledger import Ledger
-from .novelty import assess_novelty
+from .fingerprint import jaccard
+from .ledger import Ledger, RETRACTION_KIND
+from .novelty import RESTATEMENT_THRESHOLD, assess_novelty
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import resweep
 
@@ -48,6 +49,7 @@ class Alignment:
     corroborating_sources: list[str] = field(default_factory=list)
     soundness_ok: bool = True
     contradicted: bool = False
+    influence: int = 0             # distinct downstream pieces that build on it
 
     @property
     def value(self) -> float:
@@ -79,6 +81,7 @@ class Alignment:
             f"corroborated by: {self.corroborating_sources or 'none'}"
             + ("; coheres with retracted/tainted material" if self.contradicted else "")
             + ")",
+            f"  influence: {self.influence} downstream piece(s) build on it (accrues over time)",
             "  note: truth is corpus-coherence, a proxy - not a verdict on absolute truth.",
         ]
         return self.verdict + "\n" + "\n".join(basis)
@@ -119,4 +122,97 @@ def compute_alignment(
         corroborating_sources=corroborating,
         soundness_ok=soundness_ok,
         contradicted=contradicted,
+    )
+
+
+def _descendants(record_id: str, records: list) -> set[str]:
+    """Every piece that transitively builds on `record_id` (via parents)."""
+    children: dict[str, set[str]] = {}
+    for r in records:
+        if r.kind == RETRACTION_KIND:
+            continue
+        for p in r.parents:
+            children.setdefault(p, set()).add(r.id)
+    seen: set[str] = set()
+    stack = [record_id]
+    while stack:
+        for child in children.get(stack.pop(), ()):
+            if child not in seen:
+                seen.add(child)
+                stack.append(child)
+    return seen
+
+
+def _novelty_label(best_prior: float, exact: bool) -> str:
+    if exact or best_prior >= 0.999:
+        return "DUPLICATE"
+    if best_prior >= RESTATEMENT_THRESHOLD:
+        return "RESTATEMENT"
+    if best_prior >= RECOGNITION_THRESHOLD:
+        return "DERIVATION"
+    return "NOVEL"
+
+
+def alignment_of(
+    record_id: str,
+    ledger: Ledger,
+    *,
+    corroboration_target: int = CORROBORATION_TARGET,
+) -> Alignment:
+    """Alignment of an already-imprinted piece, computed against the CURRENT corpus.
+
+    This is what accrues: `purpose` is fixed (novelty at creation, measured only
+    against the pieces that preceded it in the chain), but `truth` rises over time
+    as distinct *other* authors corroborate the piece - by independently restating
+    it or by deriving from it - and its influence (downstream pieces) grows.
+    """
+    records = [r for r in ledger.records]
+    rec = next((r for r in records if r.id == record_id and r.kind != RETRACTION_KIND), None)
+    if rec is None:
+        raise KeyError(f"no record '{record_id}' in the ledger")
+    pos = records.index(rec)
+    prior = [r for r in records[:pos] if r.kind != RETRACTION_KIND]
+
+    # purpose = novelty at creation: contribution beyond what already existed.
+    exact_prior = any(
+        rec.content_hash == p.content_hash or rec.normalized_hash == p.normalized_hash
+        for p in prior
+    )
+    best_prior = 1.0 if exact_prior else max(
+        (jaccard(tuple(rec.signature), tuple(p.signature)) for p in prior), default=0.0
+    )
+    purpose = round(1.0 - best_prior, 4)
+
+    # truth accrues: distinct OTHER authors who corroborate this piece, whether by
+    # building on it (descendants) or by independently restating it (overlap).
+    chain = ledger.verify()
+    soundness_ok = chain.ok and chain.signatures_ok
+    descendants = _descendants(record_id, records)
+
+    corroborators: set[str] = set()
+    for other in records:
+        if other.kind == RETRACTION_KIND or other.id == record_id:
+            continue
+        if other.author == rec.author:
+            continue  # corroboration must be independent of the author
+        overlaps = (
+            other.content_hash == rec.content_hash
+            or other.normalized_hash == rec.normalized_hash
+            or jaccard(tuple(other.signature), tuple(rec.signature)) >= RECOGNITION_THRESHOLD
+        )
+        if other.id in descendants or overlaps:
+            corroborators.add(other.author)
+
+    corroboration = min(1.0, len(corroborators) / max(corroboration_target, 1))
+    contradicted = record_id in resweep(ledger).affected
+    truth = (1.0 if soundness_ok else 0.0) * corroboration * (0.0 if contradicted else 1.0)
+
+    return Alignment(
+        purpose=purpose,
+        truth=round(truth, 4),
+        novelty_verdict=_novelty_label(best_prior, exact_prior),
+        corroborating_sources=sorted(corroborators),
+        soundness_ok=soundness_ok,
+        contradicted=contradicted,
+        influence=len(descendants),
     )

@@ -19,7 +19,7 @@ DEFAULT_INCLUDE = ["**/*.py", "**/*.md", "**/*.rst", "**/*.txt", "**/*.toml", "*
 DEFAULT_EXCLUDE = [
     "**/.git/**", "**/__pycache__/**", "**/.venv/**", "**/node_modules/**",
     "**/.pytest_cache/**", "*.authorship_key", ".authorship_key",
-    "authorship_ledger.jsonl", "MANIFEST.md", CONFIG_NAME,
+    "authorship_ledger.jsonl", "MANIFEST.md", "alignment_log.jsonl", CONFIG_NAME,
 ]
 
 

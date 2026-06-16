@@ -28,7 +28,8 @@ from pathlib import Path
 from .imprint import Imprinter
 from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
-from .alignment import compute_alignment
+from .alignment import alignment_of, compute_alignment
+from .accrual import history, snapshot, trend
 from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
@@ -212,6 +213,25 @@ def cmd_align(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_accrue(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    if args.history:
+        pts = history(args.record, args.log)
+        if not pts:
+            print(f"no accrual history for '{args.record}' yet")
+            return 0
+        for p in pts:
+            print(f"  {p.at}  value={p.value:.2f}  (purpose={p.purpose:.2f} x "
+                  f"truth={p.truth:.2f})  influence={p.influence}")
+        print(trend(args.record, args.log))
+        return 0
+    point = snapshot(args.record, ledger, args.log)
+    print(f"snapshot '{args.record}': alignment={point.value:.2f} "
+          f"(purpose={point.purpose:.2f} x truth={point.truth:.2f}), "
+          f"influence={point.influence}, corroborators={point.corroborators or 'none'}")
+    return 0
+
+
 def cmd_truth(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     frame = load_frame(args.frame)
@@ -358,6 +378,12 @@ def build_parser() -> argparse.ArgumentParser:
     al = sub.add_parser("align", help="alignment = purpose x truth for a file vs the corpus")
     al.add_argument("file")
     al.set_defaults(func=cmd_align)
+
+    ac = sub.add_parser("accrue", help="record/show a piece's alignment as it accrues over time")
+    ac.add_argument("record", help="record id to measure")
+    ac.add_argument("--log", default="alignment_log.jsonl")
+    ac.add_argument("--history", action="store_true", help="show the recorded series instead of snapshotting")
+    ac.set_defaults(func=cmd_accrue)
 
     tr = sub.add_parser("truth", help="truth as completeness of an authored frame (closer to 1?)")
     tr.add_argument("--frame", default="truth_frame.json")

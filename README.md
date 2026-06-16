@@ -302,6 +302,31 @@ neither. Two levels, both products: `signal = integrity × direction` (is the
 backing sound and pointed at truth?) and `alignment = purpose × truth` (what is
 this information's place and fit?).
 
+### Alignment accrues over time
+
+A piece earns its alignment as the stream of knowledge builds on it. `alignment_of`
+reads a recorded piece against the **current** corpus: its `purpose` is fixed
+(novelty at creation, measured only against the pieces that preceded it), but its
+`truth` **rises** as distinct *other* authors corroborate it — by independently
+restating it or by deriving from it — and its `influence` (downstream pieces)
+grows. `accrue` records each reading to an append-only log so the climb is itself
+auditable:
+
+```
+$ python -m authorship accrue f           # right after imprint
+snapshot 'f': alignment=0.00 (purpose=1.00 x truth=0.00), influence=0, corroborators=none
+# … another author derives from f …
+$ python -m authorship accrue f
+snapshot 'f': alignment=0.50 (purpose=1.00 x truth=0.50), influence=1, corroborators=['other.person']
+$ python -m authorship accrue f --history
+'f': alignment rose 0.00 -> 0.50 over 2 reading(s); influence 0 -> 1
+```
+
+Corroboration must be **independent** — your own derivations grow a piece's
+influence but not its truth. A retraction collapses accrued truth (a contested
+thread holds none). Nothing here gates: accrual *describes* how the corpus has
+come to rest around a piece, over time.
+
 ### Truth as completeness — closer to 1, never 1
 
 Truth here is **not `1` (absolute)**. It is the *proportion of the puzzle
@@ -347,6 +372,7 @@ python -m authorship manifest --out MANIFEST.md     # publish priority (then com
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
+python -m authorship accrue <record-id>             # alignment as it accrues (--history for the climb)
 python -m authorship truth                           # truth as completeness of the frame (closer to 1?)
 python -m authorship signal                          # signal = alignment(integrity) x direction(truth)
 ```

@@ -52,7 +52,8 @@ from .anchors import (
 from .config import Config
 from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
 from .signal import compute_signal, Signal
-from .alignment import compute_alignment, Alignment, CORROBORATION_TARGET
+from .alignment import compute_alignment, alignment_of, Alignment, CORROBORATION_TARGET
+from .accrual import snapshot, history, trend, measure, AccrualPoint
 from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
 from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
@@ -139,8 +140,15 @@ __all__ = [
     "Signal",
     # alignment = purpose x truth (per-information, descriptive)
     "compute_alignment",
+    "alignment_of",
     "Alignment",
     "CORROBORATION_TARGET",
+    # accrual (alignment rises as the corpus corroborates a piece)
+    "snapshot",
+    "history",
+    "trend",
+    "measure",
+    "AccrualPoint",
     # truth as completeness (the puzzle: how close to 1)
     "assess_truth",
     "marginal_contribution",

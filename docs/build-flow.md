@@ -340,6 +340,28 @@ blocks one from being added. It guards the path and the pieces - it does not wal
 the path. That is what keeps an integrity auditor from becoming a gatekeeper of
 truth, which is the one thing it must never be.
 
+## Step 18 — Alignment accrues over time
+
+Alignment was a snapshot; knowledge is not. A piece earns its place as the stream
+builds on it, so `alignment_of(record_id)` reads a recorded piece against the
+*current* corpus and lets its truth climb:
+
+- **purpose** is fixed - novelty *at creation*, measured only against the pieces
+  that preceded it in the chain (recoverable from the append-only order), so a
+  foundational early piece keeps its high purpose.
+- **truth accrues** - distinct *other* authors who corroborate it, by
+  independently restating it or by deriving from it, raise its corroboration;
+  **influence** (transitive descendants) grows alongside. Corroboration must be
+  *independent*: your own derivations grow influence but not truth. A retraction
+  collapses accrued truth - a contested thread holds none.
+
+`accrual.py` makes the climb auditable: `snapshot` appends a timestamped reading
+to an append-only log, `history`/`trend` show the rise. It is still descriptive,
+never a gate - it records how the corpus has *come to rest* around a piece over
+time, exactly the way real corroboration works: not asserted at birth, earned as
+others build on it. This is the temporal face of `alignment = purpose x truth`,
+and it is what lets the system reflect knowledge maturing without ever pushing it.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced
