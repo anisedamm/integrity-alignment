@@ -39,9 +39,12 @@ from .provenance import SOURCE_AUTHOR
 
 GENESIS_HASH = "0" * 64
 
-# A retraction is a record that withdraws another (see revocation.py). It is
-# metadata about a work, not a work itself, so recognition and novelty exclude it.
+# Some records are metadata *about* works rather than works themselves: a
+# retraction withdraws one, a contradiction disputes two. Recognition, novelty,
+# alignment, coherence and the held set all exclude these "non-work" records.
 RETRACTION_KIND = "retraction"
+CONTRADICTION_KIND = "contradiction"
+NON_WORK_KINDS = frozenset({RETRACTION_KIND, CONTRADICTION_KIND})
 
 
 @dataclass

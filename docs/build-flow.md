@@ -451,6 +451,26 @@ answers, at a glance, not just "is each piece sound and attributed?" but "does t
 body of work hang together as one puzzle, and what is not yet woven in?" - shown,
 never enforced, like every other standing the manifest reports.
 
+## Step 24 — Declared contradictions: the fork made first-class
+
+Coherence required "each piece must align" and the frame could list contradictions,
+but the corpus had no way to *say* "these two conflict". A contradiction is now an
+attested ledger record (`kind="contradiction"`), the corpus-level sibling of a
+retraction: where a retraction withdraws one piece, a contradiction **contests
+two**. It is declared, never auto-detected - the same attestation-not-forensics
+honesty as `source`: no system reads two texts and proves they conflict, but who
+disputed what, and when, is chained and provable.
+
+While a contradiction stands, both pieces are **not definitively held** - they drop
+out of the held set, so they leave the coherent picture (`truth`), leave the corpus
+web (`coherence`), and their alignment truth collapses. This propagates through one
+place - `held_record_ids` now excludes `disputed_ids` alongside retraction taint -
+so every coherence view honours the fork uniformly. A fork is resolved the way it
+was made: a human retracts one side (or retracts the contradiction itself), and the
+pieces return to the picture. The auditor records the disagreement and withholds
+"definitively held" from a contested claim; it does not decide who is right - that
+is the human's call, exactly as neutrality requires.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

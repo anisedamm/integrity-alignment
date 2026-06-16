@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .ledger import Ledger, RETRACTION_KIND
+from .ledger import CONTRADICTION_KIND, Ledger, NON_WORK_KINDS, RETRACTION_KIND
 
 
 @dataclass
@@ -60,6 +60,25 @@ def retracted_ids(ledger: Ledger) -> set[str]:
     return out
 
 
+def disputed_ids(ledger: Ledger) -> set[str]:
+    """Pieces contested by an active declared contradiction.
+
+    A contradiction record names two pieces that conflict. While both still exist
+    and neither is retracted, the dispute is active: both are contested - not
+    definitively held - until a human resolves the fork (by retracting one, or by
+    retracting the contradiction record itself).
+    """
+    works = {r.id for r in ledger.records if r.kind not in NON_WORK_KINDS}
+    retracted = retracted_ids(ledger)
+    out: set[str] = set()
+    for r in ledger.records:
+        if r.kind == CONTRADICTION_KIND and len(r.parents) >= 2:
+            a, b = r.parents[0], r.parents[1]
+            if a in works and b in works and a not in retracted and b not in retracted:
+                out.update((a, b))
+    return out
+
+
 def resweep(ledger: Ledger) -> ResweepReport:
     """Re-judge every record against the retractions currently on file."""
     retracted = retracted_ids(ledger)
@@ -67,7 +86,7 @@ def resweep(ledger: Ledger) -> ResweepReport:
     parents_of = {
         r.id: list(r.parents)
         for r in ledger.records
-        if r.kind != RETRACTION_KIND
+        if r.kind not in NON_WORK_KINDS
     }
 
     def derives_from_retracted(rid: str, seen: set[str]) -> bool:

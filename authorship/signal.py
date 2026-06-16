@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .anchors import verify_ledger_anchors
-from .ledger import Ledger, RETRACTION_KIND
+from .ledger import Ledger, NON_WORK_KINDS
 from .selfcheck import verify_self
 
 
@@ -78,7 +78,7 @@ def compute_signal(
     broken = [rid for rid, s in anchors if s.resolved is False]
     if broken:
         direction_reasons.append(f"anchors do not resolve: {broken}")
-    works = [r for r in ledger.records if r.kind != RETRACTION_KIND]
+    works = [r for r in ledger.records if r.kind not in NON_WORK_KINDS]
     unattributed = [r.id for r in works if not (r.author and r.source)]
     if unattributed:
         direction_reasons.append(f"records without attribution: {unattributed}")

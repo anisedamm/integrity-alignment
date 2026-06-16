@@ -40,7 +40,14 @@ from .novelty import (
 )
 from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
 from .manifest import build_manifest, write_manifest
-from .revocation import resweep, retracted_ids, ResweepReport, RETRACTION_KIND
+from .revocation import (
+    resweep,
+    retracted_ids,
+    disputed_ids,
+    ResweepReport,
+    RETRACTION_KIND,
+    CONTRADICTION_KIND,
+)
 from .audit import audit_ledger, LedgerAudit
 from .anchors import (
     verify_anchor,
@@ -98,11 +105,13 @@ __all__ = [
     "Imprinter",
     "ImprintReceipt",
     "ProvenanceAnswer",
-    # revocation (integrity over time)
+    # revocation + contradiction (integrity over time)
     "resweep",
     "retracted_ids",
+    "disputed_ids",
     "ResweepReport",
     "RETRACTION_KIND",
+    "CONTRADICTION_KIND",
     # one-call audit
     "audit_ledger",
     "LedgerAudit",

@@ -40,7 +40,7 @@ from .selfcheck import verify_self
 from .signal import compute_signal
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
-from .revocation import resweep
+from .revocation import disputed_ids, resweep
 from .signing import Signer
 
 DEFAULT_LEDGER = "authorship_ledger.jsonl"
@@ -164,6 +164,17 @@ def cmd_retract(args: argparse.Namespace) -> int:
     )
     print(receipt.summary)
     print(resweep(imprinter.ledger).summary)
+    return 0
+
+
+def cmd_dispute(args: argparse.Namespace) -> int:
+    imprinter = _imprinter(args)
+    receipt = imprinter.dispute(
+        a_id=args.a, b_id=args.b, author=args.author, reason=args.reason,
+        signer=_signer(args),
+    )
+    print(receipt.summary)
+    print(f"contested: {sorted(disputed_ids(imprinter.ledger))}")
     return 0
 
 
@@ -356,6 +367,16 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--key")
     rt.add_argument("--accrue", action="store_true", help="auto-snapshot affected pieces' alignment")
     rt.set_defaults(func=cmd_retract)
+
+    dp = sub.add_parser("dispute", help="declare a contradiction between two pieces")
+    dp.add_argument("a", help="first record id")
+    dp.add_argument("b", help="second record id")
+    dp.add_argument("--author", required=True)
+    dp.add_argument("--reason", required=True)
+    dp.add_argument("--sign", action="store_true")
+    dp.add_argument("--key")
+    dp.add_argument("--accrue", action="store_true")
+    dp.set_defaults(func=cmd_dispute)
 
     rs = sub.add_parser("resweep", help="show retracted + lineage-tainted records")
     rs.set_defaults(func=cmd_resweep)

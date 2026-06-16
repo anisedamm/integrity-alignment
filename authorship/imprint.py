@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .fingerprint import jaccard
-from .ledger import AuthorshipRecord, Ledger
+from .ledger import AuthorshipRecord, CONTRADICTION_KIND, Ledger, NON_WORK_KINDS
 from .novelty import NoveltyAssessment, assess_novelty
 from .licenses import at_least_as_restrictive, compose_license, normalize_license
 from .provenance import SOURCE_AUTHOR, SOURCE_COLLABORATION, integrity_warnings
@@ -114,13 +114,13 @@ class Imprinter:
         from .accrual import snapshot  # local import: accrual depends on alignment
 
         affected: set[str] = set()
-        if record.kind == RETRACTION_KIND:
-            affected.update(record.parents)          # the retracted targets collapse
+        if record.kind in NON_WORK_KINDS:
+            affected.update(record.parents)          # retracted/disputed targets collapse
         else:
             affected.add(record.id)                  # the new piece's baseline
             affected.update(record.parents)          # ancestors gained a descendant
             for other in self.ledger.records:        # pieces this one corroborates
-                if other.kind == RETRACTION_KIND or other.id == record.id:
+                if other.kind in NON_WORK_KINDS or other.id == record.id:
                     continue
                 if other.author != record.author and self._overlaps(record, other):
                     affected.add(other.id)
@@ -287,6 +287,40 @@ class Imprinter:
             kind=RETRACTION_KIND,
             source=SOURCE_AUTHOR,
             parents=[target_id],
+            signer=signer,
+            recorded_at=recorded_at,
+        )
+
+    def dispute(
+        self,
+        *,
+        a_id: str,
+        b_id: str,
+        author: str,
+        reason: str,
+        signer=None,
+        recorded_at: str | None = None,
+    ) -> ImprintReceipt:
+        """Append a contradiction between two existing pieces - a declared fork.
+
+        Unlike a retraction (which withdraws one piece), a contradiction *contests*
+        two: while it stands, neither is definitively held - they drop out of the
+        coherent picture and their alignment truth collapses - until a human
+        resolves the fork (retract one, or retract the contradiction). It is a
+        chained, attributable record, so who disputed what, and when, is provable.
+        """
+        ids = {r.id for r in self.ledger.records}
+        missing = [x for x in (a_id, b_id) if x not in ids]
+        if missing:
+            raise ValueError(f"cannot dispute unknown record(s): {missing}")
+        return self.imprint(
+            text=reason,
+            author=author,
+            title=f"Contradiction: {a_id} vs {b_id}",
+            artifact_id=f"contradiction:{a_id}:{b_id}",
+            kind=CONTRADICTION_KIND,
+            source=SOURCE_AUTHOR,
+            parents=[a_id, b_id],
             signer=signer,
             recorded_at=recorded_at,
         )

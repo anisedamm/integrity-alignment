@@ -33,8 +33,8 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .ledger import Ledger, RETRACTION_KIND
-from .revocation import resweep
+from .ledger import Ledger, NON_WORK_KINDS
+from .revocation import disputed_ids, resweep
 
 
 @dataclass
@@ -98,12 +98,12 @@ def held_record_ids(ledger: Ledger) -> set[str]:
     """Records that count as definitive: sound, attributed, not retracted/tainted."""
     if not ledger.verify().ok:
         return set()
-    affected = resweep(ledger).affected
+    excluded = resweep(ledger).affected | disputed_ids(ledger)
     return {
         r.id
         for r in ledger.records
-        if r.kind != RETRACTION_KIND
-        and r.id not in affected
+        if r.kind not in NON_WORK_KINDS
+        and r.id not in excluded
         and r.author
         and r.source
     }

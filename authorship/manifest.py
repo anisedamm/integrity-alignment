@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 
 from .alignment import alignment_of
 from .coherence import corpus_coherence
-from .ledger import GENESIS_HASH, Ledger, RETRACTION_KIND
+from .ledger import GENESIS_HASH, Ledger, NON_WORK_KINDS
 from .revocation import resweep
 
 
@@ -83,7 +83,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         anchor = r.external_anchor or "—"
         signed = "✓" if r.author_signature else "—"
         lic = r.license or "—"
-        if r.kind == RETRACTION_KIND:
+        if r.kind in NON_WORK_KINDS:
             align = "—"
         else:
             a = alignment_of(r.id, ledger)

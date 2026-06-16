@@ -422,6 +422,15 @@ The published [`MANIFEST.md`](MANIFEST.md) carries the corpus-coherence line in 
 header, so the evidence record shows the whole web's structural health (and any
 islands) at a glance.
 
+**Contradictions** are declared, never auto-detected (attestation, not forensics):
+`dispute a b` appends an attested, chained `contradiction` record — the
+corpus-level sibling of a retraction, but it *contests two* pieces instead of
+withdrawing one. While it stands, **both pieces are not definitively held** — they
+leave the coherent picture, leave the corpus web, and their alignment truth
+collapses — until a human resolves the fork (retract one side, or the
+contradiction itself). The auditor records the disagreement and withholds
+"definitively held"; it does not decide who is right.
+
 ### Neutrality — the auditor's stance
 
 The system **protects the integrity of current and future truth, but neither
@@ -439,6 +448,7 @@ python -m authorship imprint framework.md --author "anise.damm" --title "My fram
 python -m authorship derive built-on-it.md --author "anise.damm" --title "Extension" --parents framework
 python -m authorship attribute suspect.md          # where from / who / new? / still trustworthy?
 python -m authorship retract framework --author "anise.damm" --reason "superseded"
+python -m authorship dispute claim-a claim-b --author "anise.damm" --reason "they conflict"
 python -m authorship resweep                        # what is retracted or lineage-tainted
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest

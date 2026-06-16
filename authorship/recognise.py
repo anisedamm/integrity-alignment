@@ -26,7 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .fingerprint import fingerprint, jaccard
-from .ledger import Ledger, RETRACTION_KIND
+from .ledger import Ledger, NON_WORK_KINDS
 
 # Default line above which a similarity is reported as a recognised match:
 # "the candidate shares at least this fraction of its distinctive 3-word
@@ -92,8 +92,8 @@ class Recogniser:
         candidates: list[Attribution] = []
 
         for rec in self.ledger.records:
-            if rec.kind == RETRACTION_KIND:
-                continue  # a retraction is metadata, not an authored work
+            if rec.kind in NON_WORK_KINDS:
+                continue  # retractions/contradictions are metadata, not works
             exact = (
                 fp.content_hash == rec.content_hash
                 or fp.normalized_hash == rec.normalized_hash

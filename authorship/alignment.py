@@ -31,10 +31,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .fingerprint import jaccard
-from .ledger import Ledger, RETRACTION_KIND
+from .ledger import Ledger, NON_WORK_KINDS
 from .novelty import RESTATEMENT_THRESHOLD, assess_novelty
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
-from .revocation import resweep
+from .revocation import disputed_ids, resweep
 
 # Distinct corroborating sources for full corroboration. More independent
 # sources that cohere with a claim is stronger evidence it fits the whole.
@@ -129,7 +129,7 @@ def _descendants(record_id: str, records: list) -> set[str]:
     """Every piece that transitively builds on `record_id` (via parents)."""
     children: dict[str, set[str]] = {}
     for r in records:
-        if r.kind == RETRACTION_KIND:
+        if r.kind in NON_WORK_KINDS:
             continue
         for p in r.parents:
             children.setdefault(p, set()).add(r.id)
@@ -167,11 +167,11 @@ def alignment_of(
     it or by deriving from it - and its influence (downstream pieces) grows.
     """
     records = [r for r in ledger.records]
-    rec = next((r for r in records if r.id == record_id and r.kind != RETRACTION_KIND), None)
+    rec = next((r for r in records if r.id == record_id and r.kind not in NON_WORK_KINDS), None)
     if rec is None:
         raise KeyError(f"no record '{record_id}' in the ledger")
     pos = records.index(rec)
-    prior = [r for r in records[:pos] if r.kind != RETRACTION_KIND]
+    prior = [r for r in records[:pos] if r.kind not in NON_WORK_KINDS]
 
     # purpose = novelty at creation: contribution beyond what already existed.
     exact_prior = any(
@@ -191,7 +191,7 @@ def alignment_of(
 
     corroborators: set[str] = set()
     for other in records:
-        if other.kind == RETRACTION_KIND or other.id == record_id:
+        if other.kind in NON_WORK_KINDS or other.id == record_id:
             continue
         if other.author == rec.author:
             continue  # corroboration must be independent of the author
@@ -204,7 +204,7 @@ def alignment_of(
             corroborators.add(other.author)
 
     corroboration = min(1.0, len(corroborators) / max(corroboration_target, 1))
-    contradicted = record_id in resweep(ledger).affected
+    contradicted = record_id in (resweep(ledger).affected | disputed_ids(ledger))
     truth = (1.0 if soundness_ok else 0.0) * corroboration * (0.0 if contradicted else 1.0)
 
     return Alignment(
