@@ -32,7 +32,7 @@ from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
 from .mediatype import detect_info_type
-from .transcript import check_journey, journey_summary
+from .transcript import check_journey, elements, journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
@@ -81,6 +81,14 @@ def _signer(args: argparse.Namespace) -> Signer | None:
 def _imprinter(args: argparse.Namespace) -> Imprinter:
     log = "alignment_log.jsonl" if getattr(args, "accrue", False) else None
     return Imprinter(Ledger(args.ledger), accrual_log=log)
+
+
+def _pipeline() -> list[str] | None:
+    """The project's declared transcription pipeline, if a config is present."""
+    try:
+        return Config.load(".").pipeline
+    except FileNotFoundError:
+        return None
 
 
 def cmd_imprint(args: argparse.Namespace) -> int:
@@ -148,7 +156,7 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
 def cmd_journey(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     print(journey_summary(ledger, args.element))
-    check = check_journey(ledger, args.element)
+    check = check_journey(ledger, args.element, _pipeline())
     if check.stages and (not check.ok or check.unknown):
         print("  pipeline check: " + check.summary)
     return 0
@@ -322,6 +330,15 @@ def cmd_status(args: argparse.Namespace) -> int:
         t = assess_truth(ledger, load_frame(args.frame))
         print(f"  truth:      picture {t.picture}, coherence {t.coherence:.2f}, "
               f"connected {t.connectedness:.2f}")
+    elems = elements(ledger)
+    if elems:
+        pipeline = _pipeline()
+        checks = {e: check_journey(ledger, e, pipeline) for e in elems}
+        flagged = [e for e, c in checks.items() if not c.ok or c.unknown]
+        line = f"  transcripts: {len(elems)} element(s) with journeys"
+        if flagged:
+            line += f"; pipeline notes on {flagged}"
+        print(line)
     print(f"  records:    {len(ledger.records)}")
     return 0 if sig.value else 1
 

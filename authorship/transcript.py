@@ -27,6 +27,15 @@ class JourneyStep:
     recorded_at: str
 
 
+def elements(ledger: Ledger) -> list[str]:
+    """Distinct elements that have a transcription journey, in first-seen order."""
+    seen: list[str] = []
+    for r in ledger.records:
+        if r.element and r.element not in seen:
+            seen.append(r.element)
+    return seen
+
+
 def journey(ledger: Ledger, element: str) -> list[JourneyStep]:
     """The ordered transcription steps recorded for `element`."""
     return [

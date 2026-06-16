@@ -536,6 +536,21 @@ transcription feature: an element's path is not just recorded, it can be read
 against the pipeline it was meant to follow - without the system ever forcing that
 path.
 
+## Step 28 — Journeys in the dashboard; a project-declared pipeline
+
+Two finishing touches that wire transcription into the rest of the system. The
+pipeline is no longer fixed: a project declares its own stage order in
+`.authorship.json` (`pipeline`), and `check_journey` / `journey` honour it - so the
+"correct order" is the author's to define, not the framework's to impose (the same
+neutrality, now extended to the lifecycle shape itself). The default remains
+`entry -> input -> read -> output -> code`.
+
+And `status` now reports transcription at a glance: how many elements have
+journeys, and which ones carry pipeline notes (skipped / out-of-order /
+off-pipeline). So the one-screen view covers the whole system - soundness,
+standing, disputes, coherence, truth, and now the lifecycles of the inputs moving
+through it - each shown, none enforced.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

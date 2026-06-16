@@ -117,3 +117,22 @@ def test_off_pipeline_stages_are_reported(tmp_path):
     imp.transcribe(element="e", stage="review", author="x", text="checked")  # not in pipeline
     c = check_journey(imp.ledger, "e")
     assert c.unknown == ["review"]
+
+
+def test_a_project_can_declare_its_own_pipeline(tmp_path):
+    imp = _imp(tmp_path)
+    imp.transcribe(element="e", stage="draft", author="x", text="d")
+    imp.transcribe(element="e", stage="final", author="x", text="f")
+    # default pipeline would call these off-pipeline; a custom one accepts them
+    assert check_journey(imp.ledger, "e").unknown == ["draft", "final"]
+    custom = check_journey(imp.ledger, "e", ["draft", "review", "final"])
+    assert custom.unknown == [] and custom.skipped == ["review"]
+
+
+def test_elements_lists_journeys(tmp_path):
+    imp = _imp(tmp_path)
+    imp.transcribe(element="a", stage="entry", author="x", text="1")
+    imp.transcribe(element="b", stage="entry", author="x", text="2")
+    imp.imprint(text="not a transcript", author="x", title="W", artifact_id="w")
+    from authorship import elements as list_elements
+    assert list_elements(imp.ledger) == ["a", "b"]

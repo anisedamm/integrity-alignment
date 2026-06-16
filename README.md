@@ -305,6 +305,11 @@ doc: entry(text) -> code(text)
   pipeline check: doc [entry -> code]: skipped: ['input', 'read', 'output']
 ```
 
+The pipeline is **project-declared**: set `pipeline` in `.authorship.json` to your
+own stage order (default `entry → input → read → output → code`) and the checks
+honour it. `status` reports journeys too — how many elements have one, and which
+carry pipeline notes.
+
 ### Open & drop-in: stamp any environment in one command
 
 The framework is meant to be an **open backing anyone can use** — not tied to one

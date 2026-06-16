@@ -12,6 +12,8 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from .transcript import STAGES
+
 CONFIG_NAME = ".authorship.json"
 
 # Sensible defaults: track source and prose, never track the bookkeeping/secrets.
@@ -33,6 +35,7 @@ class Config:
     anchor: str = "git"                       # "git" -> anchor to HEAD; "" -> none
     include: list[str] = field(default_factory=lambda: list(DEFAULT_INCLUDE))
     exclude: list[str] = field(default_factory=lambda: list(DEFAULT_EXCLUDE))
+    pipeline: list[str] = field(default_factory=lambda: list(STAGES))  # transcription stages
 
     def save(self, root: str | Path = ".") -> Path:
         path = Path(root) / CONFIG_NAME
