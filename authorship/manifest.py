@@ -23,6 +23,7 @@ has not been altered since it was anchored.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timezone
 
 from .alignment import alignment_of
@@ -63,6 +64,11 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         f"- corpus coherence: **{coh.coherence:.2f}** "
         f"({coh.largest_web}/{coh.pieces} in one web; {coh.components} component(s))"
         + (f"; islands: {coh.isolated}" if coh.isolated else ""),
+        "- information types: "
+        + ", ".join(
+            f"{t}×{n}"
+            for t, n in sorted(Counter(r.info_type or "unknown" for r in ledger.records).items())
+        ),
     ]
     if keys:
         lines.append("- signing public key(s) — verify against these:")

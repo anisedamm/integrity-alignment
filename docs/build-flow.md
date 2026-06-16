@@ -497,6 +497,28 @@ so the published evidence record shows active contradictions, not just retractio
 A dashboard is the right last touch: the system has many true things to say about
 itself, and this is where it says them together.
 
+## Step 26 — Information type, and the transcription journey
+
+Two new axes, distinct from anything before. First, **information type** (the
+*medium*: code / image / message / data / text / binary), orthogonal to `kind`
+(the *role*). It is detected from magic bytes, then extension, then a UTF-8 sniff -
+and semantic types like "message" are declared, not guessed (attestation, not
+forensics). The ledger now fingerprints **bytes**, so a photo is documented by its
+content hash with an empty recognition signature: tamper-checkable, never falsely
+"matched". Every imprint and every stamped file now carries its type.
+
+Second, the **transcription journey**. An input is not its final form; it enters,
+is read, becomes output, becomes code. `transcribe(element, stage, ...)` snapshots
+the element at each stage - tagged with its type, chained to the stage before it -
+so the path `entry(image) -> read(text) -> code(code)` is a legible, tamper-evident
+chain of custody. `journey` reads it back. The manifest header now tallies the
+information types the record spans.
+
+This is the system widening from "documents and frameworks" to *any* input,
+documented as the type it is at each step of being transcribed through the system -
+without loosening a single integrity guarantee: every stage is a normal chained,
+attributable, anchorable record.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

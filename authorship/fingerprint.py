@@ -125,6 +125,23 @@ def fingerprint(text: str) -> Fingerprint:
     )
 
 
+def fingerprint_bytes(data: bytes) -> Fingerprint:
+    """Fingerprint arbitrary bytes - text gets the full treatment, binary (a photo,
+    audio, ...) gets a content hash for integrity and an empty recognition
+    signature, so it is documented and tamper-checkable but never falsely 'matched'.
+    """
+    try:
+        return fingerprint(data.decode("utf-8"))
+    except UnicodeDecodeError:
+        h = hashlib.sha256(data).hexdigest()
+        return Fingerprint(
+            content_hash=h,
+            normalized_hash=h,
+            n_shingles=0,
+            signature=tuple([_MAX_HASH] * NUM_PERM),
+        )
+
+
 def jaccard(sig_a: tuple[int, ...], sig_b: tuple[int, ...]) -> float:
     """Estimated Jaccard similarity of two MinHash signatures, in [0, 1].
 

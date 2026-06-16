@@ -16,7 +16,7 @@ the proxy wear the proof's clothes. See docs/authorship-flow.md and
 docs/build-flow.md.
 """
 
-from .fingerprint import Fingerprint, fingerprint, jaccard, normalize, shingles
+from .fingerprint import Fingerprint, fingerprint, fingerprint_bytes, jaccard, normalize, shingles
 from .ledger import AuthorshipRecord, ChainVerification, Ledger
 from .recognise import (
     Attribution,
@@ -63,6 +63,8 @@ from .alignment import compute_alignment, alignment_of, Alignment, CORROBORATION
 from .accrual import snapshot, history, trend, measure, AccrualPoint
 from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
 from .coherence import corpus_coherence, CorpusCoherence
+from .mediatype import detect_info_type, KNOWN_INFO_TYPES
+from .transcript import journey, journey_summary, JourneyStep, STAGES
 from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
@@ -77,6 +79,7 @@ __all__ = [
     # fingerprinting
     "Fingerprint",
     "fingerprint",
+    "fingerprint_bytes",
     "jaccard",
     "normalize",
     "shingles",
@@ -168,4 +171,11 @@ __all__ = [
     # corpus coherence (emergent from the ledger's own threads)
     "corpus_coherence",
     "CorpusCoherence",
+    # information type + transcription journey
+    "detect_info_type",
+    "KNOWN_INFO_TYPES",
+    "journey",
+    "journey_summary",
+    "JourneyStep",
+    "STAGES",
 ]

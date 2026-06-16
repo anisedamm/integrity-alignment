@@ -27,6 +27,7 @@ from .fingerprint import fingerprint
 from .imprint import Imprinter
 from .ledger import Ledger
 from .manifest import write_manifest
+from .mediatype import detect_info_type
 
 _ALWAYS_SKIP_DIRS = {".git", "__pycache__", ".venv", "node_modules", ".pytest_cache"}
 
@@ -103,6 +104,7 @@ def bookkeep(root: str | Path = ".", *, signer=None) -> InitReport:
             artifact_id=rel,
             source=cfg.default_source,
             license=cfg.default_license,
+            info_type=detect_info_type(rel, text.encode("utf-8")),
             external_anchor=anchor,
             signer=signer,
         )

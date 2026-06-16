@@ -31,6 +31,8 @@ from .manifest import build_manifest, write_manifest
 from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
+from .mediatype import detect_info_type
+from .transcript import journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
@@ -84,8 +86,10 @@ def _imprinter(args: argparse.Namespace) -> Imprinter:
 def cmd_imprint(args: argparse.Namespace) -> int:
     imprinter = _imprinter(args)
     artifact_id = args.id or Path(args.file).stem
+    text = _read(args.file)
+    info_type = args.type or detect_info_type(args.file, text.encode("utf-8"))
     receipt = imprinter.imprint(
-        text=_read(args.file),
+        text=text,
         author=args.author,
         title=args.title or artifact_id,
         artifact_id=artifact_id,
@@ -94,11 +98,13 @@ def cmd_imprint(args: argparse.Namespace) -> int:
         source_actor=args.actor,
         parents=_parents(args.parents),
         license=args.license,
+        info_type=info_type,
         created_claimed=args.created,
         external_anchor=args.anchor,
         signer=_signer(args),
     )
     print(receipt.summary)
+    print(f"  info_type     {info_type}")
     if receipt.record.license:
         print(f"  license       {receipt.record.license}")
     if receipt.record.author_signature:
@@ -123,6 +129,24 @@ def cmd_derive(args: argparse.Namespace) -> int:
     print(receipt.summary)
     if receipt.record.license:
         print(f"  license       {receipt.record.license} (composed from parents)")
+    return 0
+
+
+def cmd_transcribe(args: argparse.Namespace) -> int:
+    imprinter = _imprinter(args)
+    data = Path(args.file).read_bytes()
+    receipt = imprinter.transcribe(
+        element=args.element, stage=args.stage, author=args.author,
+        data=data, info_type=args.type, name=args.file, signer=_signer(args),
+    )
+    print(f"transcribed '{args.element}' [{args.stage}] as {receipt.record.info_type}")
+    print(f"  {receipt.record.id}  content_hash {receipt.record.content_hash}")
+    print("  " + journey_summary(imprinter.ledger, args.element))
+    return 0
+
+
+def cmd_journey(args: argparse.Namespace) -> int:
+    print(journey_summary(Ledger(args.ledger), args.element))
     return 0
 
 
@@ -343,6 +367,7 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--title")
     im.add_argument("--id")
     im.add_argument("--kind", default="artifact", help="framework / document / reasoning / data")
+    im.add_argument("--type", help="information type (medium): code/image/message/data/... (auto if omitted)")
     im.add_argument("--source", default=SOURCE_AUTHOR, help="author / mirror / collaboration / external")
     im.add_argument("--actor", help="the producing agent (e.g. a model name)")
     im.add_argument("--parents", help="comma-separated ids this reflects (lineage)")
@@ -378,6 +403,21 @@ def build_parser() -> argparse.ArgumentParser:
     dv.add_argument("--key")
     dv.add_argument("--accrue", action="store_true", help="auto-snapshot affected pieces' alignment")
     dv.set_defaults(func=cmd_derive)
+
+    tc = sub.add_parser("transcribe", help="snapshot an element at one stage of its journey")
+    tc.add_argument("file")
+    tc.add_argument("--element", required=True, help="the logical element being transcribed")
+    tc.add_argument("--stage", required=True, help="entry / input / read / output / code / ...")
+    tc.add_argument("--author", required=True)
+    tc.add_argument("--type", help="information type (auto-detected if omitted)")
+    tc.add_argument("--sign", action="store_true")
+    tc.add_argument("--key")
+    tc.add_argument("--accrue", action="store_true")
+    tc.set_defaults(func=cmd_transcribe)
+
+    jy = sub.add_parser("journey", help="show an element's transcription path")
+    jy.add_argument("element")
+    jy.set_defaults(func=cmd_journey)
 
     at = sub.add_parser("attribute", help="where from / who is the source / is it new")
     at.add_argument("file")

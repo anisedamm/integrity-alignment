@@ -274,6 +274,27 @@ result = Recogniser(ledger).recognise(open("suspect.md").read())
 print(result.verdict)                  # VERBATIM / RECOGNISED (proxy) / UNRECOGNISED
 ```
 
+### Information type & the transcription journey
+
+Every input is documented as the **type** it is — the *medium* (code / image /
+message / data / text / binary), an axis orthogonal to `kind` (the *role*). Type is
+detected from magic bytes → extension → a UTF-8 sniff; semantic types like
+"message" are declared. The ledger fingerprints **bytes**, so a photo is recorded
+by its content hash (tamper-checkable, never falsely matched).
+
+An input is also snapshotted **as it moves through the system** — `transcribe`
+records an element at each stage (`entry → input → read → output → code`), tagged
+with its type and chained to the prior stage, so the whole path is a tamper-evident
+chain of custody:
+
+```bash
+python -m authorship transcribe photo.png --element banner --stage entry --author you
+python -m authorship transcribe desc.txt  --element banner --stage read  --author you
+python -m authorship transcribe draw.py   --element banner --stage code  --author you
+python -m authorship journey banner
+# banner: entry(image) -> read(text) -> code(code)
+```
+
 ### Open & drop-in: stamp any environment in one command
 
 The framework is meant to be an **open backing anyone can use** — not tied to one

@@ -34,7 +34,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .fingerprint import Fingerprint, fingerprint
+from .fingerprint import Fingerprint, fingerprint, fingerprint_bytes
 from .provenance import SOURCE_AUTHOR
 
 GENESIS_HASH = "0" * 64
@@ -64,7 +64,10 @@ class AuthorshipRecord:
     source_actor: str | None = None  # the producing agent (e.g. a model name)
     parents: list[str] = field(default_factory=list)  # lineage: ids it reflects
     license: str | None = None  # the rights axis: what others may do with it
-    schema_version: int = 4
+    info_type: str | None = None  # the medium: code / image / message / data / ...
+    stage: str | None = None      # transcription stage: entry / input / read / output / code
+    element: str | None = None    # the logical element this is a stage-snapshot of
+    schema_version: int = 5
     created_claimed: str | None = None   # author-stated creation date (unverified)
     external_anchor: str | None = None   # git SHA / TSA token / URL, if any
     public_key: str | None = None  # signer identity (hex); bound by the hash
@@ -131,27 +134,31 @@ class Ledger:
         artifact_id: str,
         author: str,
         title: str,
-        text: str,
+        text: str = "",
         kind: str = "artifact",
         source: str = SOURCE_AUTHOR,
         source_actor: str | None = None,
         parents: list[str] | None = None,
         license: str | None = None,
+        info_type: str | None = None,
+        stage: str | None = None,
+        element: str | None = None,
+        data: bytes | None = None,
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
         signer=None,
     ) -> AuthorshipRecord:
-        """Fingerprint `text` and append a new authorship record to the chain.
+        """Fingerprint the content and append a new authorship record to the chain.
 
-        If `signer` (a `signing.Signer`) is given, the record is signed: its
-        public key is bound into the hash and its `author_signature` signs the
-        resulting `entry_hash`, so the entry is provably the signer's.
+        Content is `text` by default; pass `data` (raw bytes) for a non-text input
+        such as an image, which is hashed for integrity with no recognition
+        signature. If `signer` is given, the entry is signed.
 
         `recorded_at` is injectable only so tests can be deterministic; in
         normal use it defaults to now() in UTC.
         """
-        fp: Fingerprint = fingerprint(text)
+        fp: Fingerprint = fingerprint_bytes(data) if data is not None else fingerprint(text)
         record = AuthorshipRecord(
             id=artifact_id,
             author=author,
@@ -166,6 +173,9 @@ class Ledger:
             source_actor=source_actor,
             parents=list(parents) if parents else [],
             license=license,
+            info_type=info_type,
+            stage=stage,
+            element=element,
             created_claimed=created_claimed,
             external_anchor=external_anchor,
             public_key=signer.public_key_hex if signer else None,

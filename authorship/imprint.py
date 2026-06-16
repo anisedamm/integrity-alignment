@@ -28,6 +28,7 @@ from .fingerprint import jaccard
 from .ledger import AuthorshipRecord, CONTRADICTION_KIND, Ledger, NON_WORK_KINDS
 from .novelty import NoveltyAssessment, assess_novelty
 from .licenses import at_least_as_restrictive, compose_license, normalize_license
+from .mediatype import detect_info_type
 from .provenance import SOURCE_AUTHOR, SOURCE_COLLABORATION, integrity_warnings
 from .recognise import RECOGNITION_THRESHOLD, RecognitionResult, Recogniser
 from .revocation import RETRACTION_KIND, resweep
@@ -133,7 +134,7 @@ class Imprinter:
     def imprint(
         self,
         *,
-        text: str,
+        text: str = "",
         author: str,
         title: str,
         artifact_id: str,
@@ -142,6 +143,10 @@ class Imprinter:
         source_actor: str | None = None,
         parents: list[str] | None = None,
         license: str | None = None,
+        info_type: str | None = None,
+        stage: str | None = None,
+        element: str | None = None,
+        data: bytes | None = None,
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
@@ -166,6 +171,10 @@ class Imprinter:
             source_actor=source_actor,
             parents=parents,
             license=normalize_license(license) if license else None,
+            info_type=info_type,
+            stage=stage,
+            element=element,
+            data=data,
             created_claimed=created_claimed,
             external_anchor=external_anchor,
             recorded_at=recorded_at,
@@ -321,6 +330,49 @@ class Imprinter:
             kind=CONTRADICTION_KIND,
             source=SOURCE_AUTHOR,
             parents=[a_id, b_id],
+            signer=signer,
+            recorded_at=recorded_at,
+        )
+
+    def transcribe(
+        self,
+        *,
+        element: str,
+        stage: str,
+        author: str,
+        text: str = "",
+        data: bytes | None = None,
+        info_type: str | None = None,
+        name: str = "",
+        source: str = SOURCE_AUTHOR,
+        signer=None,
+        recorded_at: str | None = None,
+    ) -> ImprintReceipt:
+        """Snapshot an element at one stage of its journey through the system.
+
+        Each call records the element's content (text or raw bytes) as it is at a
+        stage (entry / input / read / output / code / ...), tagged with its
+        information type and chained to the element's previous stage - so the whole
+        transcription, and the form at every step, is documented and tamper-evident.
+        """
+        if info_type is None:
+            payload = data if data is not None else (text or "").encode("utf-8")
+            info_type = detect_info_type(name, payload)
+        prior = [r for r in self.ledger.records if r.element == element]
+        parents = [prior[-1].id] if prior else []
+        seq = len(prior)
+        return self.imprint(
+            text=text,
+            data=data,
+            author=author,
+            title=f"{element} [{stage}]",
+            artifact_id=f"{element}@{stage}#{seq}",
+            kind="transcript",
+            source=source,
+            info_type=info_type,
+            stage=stage,
+            element=element,
+            parents=parents,
             signer=signer,
             recorded_at=recorded_at,
         )
