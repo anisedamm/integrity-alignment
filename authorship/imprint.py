@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 from .ledger import AuthorshipRecord, Ledger
 from .novelty import NoveltyAssessment, assess_novelty
+from .licenses import at_least_as_restrictive, compose_license, normalize_license
 from .provenance import SOURCE_AUTHOR, SOURCE_COLLABORATION, integrity_warnings
 from .recognise import RecognitionResult, Recogniser
 
@@ -99,6 +100,7 @@ class Imprinter:
         source: str = SOURCE_AUTHOR,
         source_actor: str | None = None,
         parents: list[str] | None = None,
+        license: str | None = None,
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
@@ -122,6 +124,7 @@ class Imprinter:
             source=source,
             source_actor=source_actor,
             parents=parents,
+            license=normalize_license(license) if license else None,
             created_claimed=created_claimed,
             external_anchor=external_anchor,
             recorded_at=recorded_at,
@@ -140,6 +143,7 @@ class Imprinter:
         source: str = SOURCE_COLLABORATION,
         source_actor: str | None = None,
         kind: str = "derivation",
+        license: str | None = None,
         signer=None,
         recorded_at: str | None = None,
     ) -> ImprintReceipt:
@@ -148,17 +152,30 @@ class Imprinter:
 
         Enforces the expansion rules so a derivation cannot launder away its
         origins: parents must be named (attribution) and must already be in the
-        ledger (you cannot derive from un-cleared inputs). The lineage is carried
-        on the record, and the receipt's novelty tells you how much is genuinely
-        new versus inherited - so building on a framework is first-class, never
-        mistaken for either copying or pure origination.
+        ledger (you cannot derive from un-cleared inputs); the derivative's
+        license is composed from the parents' (it may not be more permissive than
+        its strictest parent). The lineage is carried on the record, and the
+        receipt's novelty tells you how much is genuinely new versus inherited.
         """
         if not parents:
             raise ValueError("a derivation must name its parents (attribution)")
-        known = {r.id for r in self.ledger.records}
-        missing = [p for p in parents if p not in known]
+        by_id = {r.id: r for r in self.ledger.records}
+        missing = [p for p in parents if p not in by_id]
         if missing:
             raise ValueError(f"cannot derive from un-imprinted parents: {missing}")
+
+        # Compose the rights axis: the derivative inherits the strictest parent
+        # license (copyleft propagates, unknown stays most-restrictive). An
+        # explicit license may only tighten it, never relax it.
+        composed = compose_license([by_id[p].license for p in parents])
+        if license is None:
+            license = composed
+        elif composed is not None and not at_least_as_restrictive(license, composed):
+            raise ValueError(
+                f"derivative license {license!r} is more permissive than its "
+                f"parents' composed license {composed!r}"
+            )
+
         return self.imprint(
             text=text,
             author=author,
@@ -168,6 +185,7 @@ class Imprinter:
             source=source,
             source_actor=source_actor,
             parents=parents,
+            license=license,
             signer=signer,
             recorded_at=recorded_at,
         )

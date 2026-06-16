@@ -160,6 +160,22 @@ unexpected key". The Ed25519 primitive is the vendored RFC 8032 reference
 (`authorship/_ed25519.py`), so signing needs **no dependency**. Your private key
 is your identity: it is `.gitignore`d and must never be committed.
 
+### The rights axis (license, enforced on derivation)
+
+Authorship answers *whose is it?*; a **license** answers *what may others do with
+it?* Every imprint can carry one, and `derive` enforces the one rule that keeps
+rights from leaking: **a derivative may not be more permissive than its strictest
+parent**. A small restrictiveness lattice (`authorship/licenses.py`) composes
+parent licenses — unknown licenses are treated as most-restrictive, share-alike
+(copyleft) propagates, and two conflicting copyleft terms surface rather than
+being silently resolved.
+
+```bash
+python -m authorship imprint paper.md --author "anise.damm" --title "..." --license CC-BY-NC
+python -m authorship derive built-on-it.md --author "anise.damm" --title "..." \
+    --parents paper            # child inherits CC-BY-NC; it may tighten, never relax
+```
+
 ### Protect by publishing, not by hiding
 
 Priority is established by **defensive publication** — the open counterpart to a

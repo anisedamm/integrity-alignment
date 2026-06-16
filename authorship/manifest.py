@@ -67,15 +67,16 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         "this file to git, or stamp the hash with OpenTimestamps / an RFC-3161",
         "TSA) to turn 'recorded' into real-world provable 'recorded by this date'.",
         "",
-        "| # | id | title | owner | source | kind | recorded_at | content_hash | signed | anchor |",
-        "|---|----|-------|-------|--------|------|-------------|--------------|--------|--------|",
+        "| # | id | title | owner | source | kind | license | recorded_at | content_hash | signed | anchor |",
+        "|---|----|-------|-------|--------|------|---------|-------------|--------------|--------|--------|",
     ]
     for i, r in enumerate(ledger.records):
         anchor = r.external_anchor or "—"
         signed = "✓" if r.author_signature else "—"
+        lic = r.license or "—"
         lines.append(
             f"| {i} | `{r.id}` | {r.title} | {r.author} | {r.source} | {r.kind} "
-            f"| {r.recorded_at} | `{_short(r.content_hash)}` | {signed} | `{anchor}` |"
+            f"| {lic} | {r.recorded_at} | `{_short(r.content_hash)}` | {signed} | `{anchor}` |"
         )
 
     lines += [

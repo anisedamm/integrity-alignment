@@ -41,6 +41,13 @@ from .novelty import (
 from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
 from .manifest import build_manifest, write_manifest
 from .signing import Signer, verify_signature, SIG_ALG
+from .licenses import (
+    compose_license,
+    normalize_license,
+    is_known,
+    at_least_as_restrictive,
+    SHARE_ALIKE,
+)
 
 __all__ = [
     # fingerprinting
@@ -81,4 +88,10 @@ __all__ = [
     "Signer",
     "verify_signature",
     "SIG_ALG",
+    # licensing (rights: what others may do with it)
+    "compose_license",
+    "normalize_license",
+    "is_known",
+    "at_least_as_restrictive",
+    "SHARE_ALIKE",
 ]

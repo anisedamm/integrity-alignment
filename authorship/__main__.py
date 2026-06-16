@@ -77,11 +77,14 @@ def cmd_imprint(args: argparse.Namespace) -> int:
         source=args.source,
         source_actor=args.actor,
         parents=_parents(args.parents),
+        license=args.license,
         created_claimed=args.created,
         external_anchor=args.anchor,
         signer=_signer(args),
     )
     print(receipt.summary)
+    if receipt.record.license:
+        print(f"  license       {receipt.record.license}")
     if receipt.record.author_signature:
         print(f"  signed by     {receipt.record.public_key}")
     return 0
@@ -98,9 +101,12 @@ def cmd_derive(args: argparse.Namespace) -> int:
         parents=_parents(args.parents),
         source=args.source,
         source_actor=args.actor,
+        license=args.license,
         signer=_signer(args),
     )
     print(receipt.summary)
+    if receipt.record.license:
+        print(f"  license       {receipt.record.license} (composed from parents)")
     return 0
 
 
@@ -167,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--source", default=SOURCE_AUTHOR, help="author / mirror / collaboration / external")
     im.add_argument("--actor", help="the producing agent (e.g. a model name)")
     im.add_argument("--parents", help="comma-separated ids this reflects (lineage)")
+    im.add_argument("--license", help="rights: e.g. CC-BY-4.0 / MIT / proprietary")
     im.add_argument("--created", help="author-claimed creation date (unverified)")
     im.add_argument("--anchor", help="external timestamp anchor (git SHA / TSA / URL)")
     im.add_argument("--sign", action="store_true", help=f"sign with the key at {DEFAULT_KEY}")
@@ -192,6 +199,7 @@ def build_parser() -> argparse.ArgumentParser:
     dv.add_argument("--parents", required=True, help="comma-separated parent ids (required)")
     dv.add_argument("--source", default="collaboration")
     dv.add_argument("--actor")
+    dv.add_argument("--license", help="may only tighten the composed parent license")
     dv.add_argument("--sign", action="store_true")
     dv.add_argument("--key")
     dv.set_defaults(func=cmd_derive)

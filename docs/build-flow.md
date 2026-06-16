@@ -151,6 +151,23 @@ means integrity; the authorship ledger records *whose* integrity and *what it wa
 built on*; and derivation lets that record grow without the growth costing
 attribution.
 
+## Step 9 — The rights axis: license, enforced on derivation
+
+Authorship answers *whose is it?*; a license answers *what may others do with
+it?* - two independent axes. `licenses.py` makes the license a first-class field
+and enforces one rule where it matters most, on `derive`:
+
+> a derivative may not be more permissive than its strictest parent.
+
+A small explicit restrictiveness lattice, three fail-safe principles: **unknown
+is most-restrictive** (never silently relaxed), **share-alike propagates** (a
+copyleft parent forces its license; two different copyleft terms surface as a
+conflict), and otherwise **the strictest parent wins**. `derive` composes the
+parents' licenses and refuses an explicit license that would relax the result -
+so building on a work cannot launder away the rights attached to it. This is the
+IP half of the original ask, sitting on the same lineage the derivation step
+already records.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

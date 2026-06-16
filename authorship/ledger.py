@@ -56,7 +56,8 @@ class AuthorshipRecord:
     source: str = SOURCE_AUTHOR  # how it was produced: author vs mirror vs ...
     source_actor: str | None = None  # the producing agent (e.g. a model name)
     parents: list[str] = field(default_factory=list)  # lineage: ids it reflects
-    schema_version: int = 3
+    license: str | None = None  # the rights axis: what others may do with it
+    schema_version: int = 4
     created_claimed: str | None = None   # author-stated creation date (unverified)
     external_anchor: str | None = None   # git SHA / TSA token / URL, if any
     public_key: str | None = None  # signer identity (hex); bound by the hash
@@ -128,6 +129,7 @@ class Ledger:
         source: str = SOURCE_AUTHOR,
         source_actor: str | None = None,
         parents: list[str] | None = None,
+        license: str | None = None,
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
@@ -156,6 +158,7 @@ class Ledger:
             source=source,
             source_actor=source_actor,
             parents=list(parents) if parents else [],
+            license=license,
             created_claimed=created_claimed,
             external_anchor=external_anchor,
             public_key=signer.public_key_hex if signer else None,
