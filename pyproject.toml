@@ -17,7 +17,7 @@ dependencies = [
 test = ["pytest>=7.0"]
 
 [tool.setuptools]
-packages = ["integrity_pipeline"]
+packages = ["integrity_pipeline", "authorship"]
 
 [tool.pytest.ini_options]
 # Put the repo root on sys.path so `import integrity_pipeline` works whether

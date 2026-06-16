@@ -6,7 +6,12 @@ pyyaml>=6.0
 # Test
 pytest>=7.0
 
-# Production swap-ins (optional; the layer contracts are unchanged):
+# The authorship/ framework (recognition + timestamped ledger) is pure standard
+# library and needs nothing here.
+
+# Production swap-ins (optional; the contracts are unchanged):
 #   L1 Integrity   -> pandera, great-expectations
 #   L2 Observation -> evidently, whylogs, deepchecks
 #   L3 Alignment   -> prefect or dagster (orchestration), a metrics store
+#   Authorship     -> datasketch (scalable MinHash/LSH), an RFC-3161 / Open-
+#                     Timestamps client to anchor the ledger to external time
