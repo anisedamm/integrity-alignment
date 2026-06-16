@@ -311,6 +311,35 @@ work is corroborated, cited, and derived upon, its truth-fit - and so its
 alignment - rises. The two products live at two levels and do not collapse into
 one: `signal` guards the backing; `alignment` situates the knowledge.
 
+## Step 17 — Truth as completeness, and the auditor's neutrality
+
+The deepest correction to the model: truth is **not 1 (absolute)**. It is the
+*proportion of the puzzle definitively assembled* - how many aligned, definitive
+pieces the author and its mirror have fitted together, of the elements the whole
+logical truth needs. The per-piece question stops being "is this true?" and
+becomes **"does this get me closer to 1?"** (`truth --marginal <id>`).
+
+`truth.py` measures completeness against an **authored frame** (`truth_frame.json`)
+- the map of which records resolve which elements, the thread of conclusions
+(`requires`), and known contradictions. The system does not invent pieces; it
+measures the ones humans and their mirror assemble, and enforces that each one
+*aligns*: a piece counts only if **held** (sound, attributed, not
+retracted/tainted), an element resolves only if its premises (`requires`) resolve
+- a conclusion needs its thread - and a contradiction between two held pieces
+**contests** their element until a human resolves the fork. The denominator is the
+*currently-known* frame, which can grow as we learn we need more pieces, so
+completeness is "of the known frame" and 1.0 is approached, never asserted. (The
+shipped frame deliberately leaves `absolute-external-time` open - the real OTS gap
+- so the repo's own truth reads 0.80, not 1.)
+
+And the auditor's stance, stated once and load-bearing: it **protects the
+integrity of current and future truth, but neither impedes nor accelerates** the
+human work of reaching it. Every measure (`align`, `truth`) is descriptive, never
+a gate; the system records and protects pieces but never fabricates them and never
+blocks one from being added. It guards the path and the pieces - it does not walk
+the path. That is what keeps an integrity auditor from becoming a gatekeeper of
+truth, which is the one thing it must never be.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

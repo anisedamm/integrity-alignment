@@ -53,6 +53,7 @@ from .config import Config
 from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
 from .signal import compute_signal, Signal
 from .alignment import compute_alignment, Alignment, CORROBORATION_TARGET
+from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
 from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
@@ -140,4 +141,10 @@ __all__ = [
     "compute_alignment",
     "Alignment",
     "CORROBORATION_TARGET",
+    # truth as completeness (the puzzle: how close to 1)
+    "assess_truth",
+    "marginal_contribution",
+    "load_frame",
+    "held_record_ids",
+    "TruthState",
 ]

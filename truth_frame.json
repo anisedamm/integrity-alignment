@@ -1,0 +1,37 @@
+{
+  "title": "The logical frame of this framework's own truth",
+  "note": "An authored map of the puzzle: which imprinted pieces resolve which elements, the thread of conclusions (requires), and any contradictions. The author and its mirror assemble it; the system measures completeness of THIS known frame, which can grow. 1.0 is approached, never asserted.",
+  "elements": [
+    {
+      "id": "what-is-a-check",
+      "question": "What is a check, fundamentally? (a proxy, not a proof)",
+      "resolved_by": ["information-framework"],
+      "requires": []
+    },
+    {
+      "id": "what-the-system-does",
+      "question": "What does the whole system do?",
+      "resolved_by": ["information-readme"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "how-authorship-is-proven",
+      "question": "How is authorship recorded and proven over time?",
+      "resolved_by": ["authorship-flow"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "how-it-was-built",
+      "question": "How was the system built, piece by piece, with its reasoning?",
+      "resolved_by": ["build-flow"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "absolute-external-time",
+      "question": "How is absolute wall-clock time proven to a third party (beyond a git lower-bound)?",
+      "resolved_by": [],
+      "requires": ["how-authorship-is-proven"]
+    }
+  ],
+  "contradictions": []
+}

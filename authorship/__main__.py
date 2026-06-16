@@ -29,6 +29,7 @@ from .imprint import Imprinter
 from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
 from .alignment import compute_alignment
+from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
 from .config import Config
@@ -211,6 +212,18 @@ def cmd_align(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_truth(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    frame = load_frame(args.frame)
+    if args.marginal:
+        delta = marginal_contribution(args.marginal, ledger, frame)
+        closer = "yes, closer to 1" if delta > 0 else "no advance (already held / contested / absent)"
+        print(f"marginal of '{args.marginal}': +{delta:.2f} completeness  ->  {closer}")
+        return 0
+    print(assess_truth(ledger, frame).summary)
+    return 0
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -345,6 +358,11 @@ def build_parser() -> argparse.ArgumentParser:
     al = sub.add_parser("align", help="alignment = purpose x truth for a file vs the corpus")
     al.add_argument("file")
     al.set_defaults(func=cmd_align)
+
+    tr = sub.add_parser("truth", help="truth as completeness of an authored frame (closer to 1?)")
+    tr.add_argument("--frame", default="truth_frame.json")
+    tr.add_argument("--marginal", help="record id: how much closer to 1 this piece gets us")
+    tr.set_defaults(func=cmd_truth)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")

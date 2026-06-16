@@ -302,6 +302,38 @@ neither. Two levels, both products: `signal = integrity × direction` (is the
 backing sound and pointed at truth?) and `alignment = purpose × truth` (what is
 this information's place and fit?).
 
+### Truth as completeness — closer to 1, never 1
+
+Truth here is **not `1` (absolute)**. It is the *proportion of the puzzle
+definitively assembled*: how many aligned pieces the author and its mirror have
+fitted together, of the elements the whole logical truth needs. The per-piece
+question is not "is this true?" but **"does this get me closer to 1?"**
+
+The logical map — which records resolve which elements, the **thread of
+conclusions** (`requires`), and any contradictions — lives in an authored frame
+(`truth_frame.json`). The system measures completeness of *that known frame*
+(which can grow, so 1.0 is approached, never asserted), and checks each piece
+*aligns*: it counts only if **held** (sound, attributed, not retracted/tainted),
+an element resolves only if its premises do, and a contradiction **contests** an
+element until a human resolves it.
+
+```
+$ python -m authorship truth
+truth held = 4/5 elements = 0.80 of the known frame (1.0 is approached … the frame can grow)
+  still needed (open pieces): ['absolute-external-time']
+$ python -m authorship truth --marginal build-flow
+marginal of 'build-flow': +0.20 completeness  ->  yes, closer to 1
+```
+
+### Neutrality — the auditor's stance
+
+The system **protects the integrity of current and future truth, but neither
+impedes nor accelerates** the human work of reaching it. Concretely: every
+measure here (`align`, `truth`) is **descriptive, never a gate**; the system
+records and protects pieces but **never fabricates** them (the frame is authored,
+not invented); and it never blocks a piece from being added. It guards the path
+and the pieces — it does not walk the path for you.
+
 Same idea from the command line (defaults to `authorship_ledger.jsonl`):
 
 ```bash
@@ -314,6 +346,9 @@ python -m authorship resweep                        # what is retracted or linea
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
+python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
+python -m authorship truth                           # truth as completeness of the frame (closer to 1?)
+python -m authorship signal                          # signal = alignment(integrity) x direction(truth)
 ```
 
 **On timestamps (read this).** The hash chain proves the *relative order and
