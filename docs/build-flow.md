@@ -616,6 +616,18 @@ just *whose* a recorded piece is, but, for incoming information, which of the tw
 parallel streams it already belongs to - so a human can see when they are adding
 to their own thought versus echoing the mirror's. Descriptive, never a gate.
 
+## Step 33 — Following the thread of conclusions
+
+The record had every relationship but no way to *walk* one. `lineage_trace` (CLI
+`trace`) follows a record's whole thread: its **ancestors** (the prior pieces it
+transitively rests on - the conclusions it was built from) and its **descendants**
+(everything that transitively builds on it). For any piece you can now see the
+chain it stands on and the chain that stands on it - the "correct thread of
+conclusions" made navigable, the same lineage that licensing, derivation,
+coherence and the streams all already ride. An origin rests on nothing; a leaf is
+built on by nothing; everything between names both sides. Read-only, descriptive -
+it traces the thread, it does not judge it.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

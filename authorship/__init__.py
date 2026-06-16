@@ -67,6 +67,7 @@ from .mediatype import detect_info_type, KNOWN_INFO_TYPES
 from .certificate import build_certificate, verify_certificate, CertVerification, CERT_FORMAT
 from .streams import stream_view, locate_in_streams, StreamView, StreamGauge
 from .intent import gauge_input, Gauge, NOISE_THRESHOLD
+from .lineage import lineage_trace, LineageTrace
 from .transcript import (
     journey,
     journey_summary,
@@ -205,4 +206,7 @@ __all__ = [
     "gauge_input",
     "Gauge",
     "NOISE_THRESHOLD",
+    # lineage tracing (the thread of conclusions)
+    "lineage_trace",
+    "LineageTrace",
 ]

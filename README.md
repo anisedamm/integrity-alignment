@@ -536,6 +536,7 @@ python -m authorship anchor                         # verify each record's exter
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
 python -m authorship streams                         # human vs mirror streams + parallelism
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
+python -m authorship trace <record-id>               # the thread: ancestors + descendants
 python -m authorship cert <record-id> --out w.json   # export portable proof for one piece
 python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify it standalone
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)

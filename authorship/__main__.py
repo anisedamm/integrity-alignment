@@ -33,6 +33,7 @@ from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
 from .intent import gauge_input, NOISE_THRESHOLD
+from .lineage import lineage_trace
 from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
@@ -369,6 +370,11 @@ def cmd_verify_cert(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+def cmd_trace(args: argparse.Namespace) -> int:
+    print(lineage_trace(Ledger(args.ledger), args.record).summary)
+    return 0
+
+
 def cmd_streams(args: argparse.Namespace) -> int:
     print(stream_view(Ledger(args.ledger)).summary)
     return 0
@@ -535,6 +541,10 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--repo", default=".")
     st.add_argument("--frame", default="truth_frame.json")
     st.set_defaults(func=cmd_status)
+
+    tr2 = sub.add_parser("trace", help="follow a record's thread: ancestors + descendants")
+    tr2.add_argument("record")
+    tr2.set_defaults(func=cmd_trace)
 
     sm = sub.add_parser("streams", help="human vs mirror streams + their parallelism")
     sm.set_defaults(func=cmd_streams)
