@@ -274,6 +274,39 @@ result = Recogniser(ledger).recognise(open("suspect.md").read())
 print(result.verdict)                  # VERBATIM / RECOGNISED (proxy) / UNRECOGNISED
 ```
 
+### Two parallel streams: human input vs. the mirror's expansion
+
+The `source` axis, read across the whole record, forms two streams running in
+parallel — what the **human** put in (`author`) and what the **mirror** expanded
+(`mirror`/`collaboration`). `streams` gauges their **parallelism**: how much of the
+model-involved stream is **grounded** in the human stream (reflects it via lineage)
+vs. **untethered** (mirror thought with no human origin). High parallelism = the
+mirror reflecting the author; low = the mirror drifting on its own.
+
+```
+$ python -m authorship streams
+streams: human x2, mirror x0, collaboration x2, external x0  |  parallelism 1.00
+```
+
+### Gauge an input: purpose, coherence, and the noise threshold
+
+`gauge` answers, for incoming information: is it **new**, what is its **purpose**,
+does it **cohere** — and draws a defining line for truth:
+
+- **NOISE** = neither new nor independently corroborated.
+- **SIGNAL** = it advances the record (new) *or* is backed by ≥ 2 distinct sources.
+
+```
+$ python -m authorship gauge new_idea.txt
+SIGNAL: purpose 1.00 (novelty: NOVEL), coherence 0.00 from 0 independent source(s) ...
+$ python -m authorship gauge a_redundant_copy.txt
+NOISE: purpose 0.00 (novelty: DUPLICATE), coherence 0.50 from 1 independent source(s) ...
+```
+
+"Purpose" is the information's *functional* contribution, measured — not the
+author's inner intent, which no system can read. The gauge classifies; it never
+blocks (a human decides what to do with the noise).
+
 ### Information type & the transcription journey
 
 Every input is documented as the **type** it is — the *medium* (code / image /
@@ -490,6 +523,8 @@ python -m authorship manifest --out MANIFEST.md     # publish priority (then com
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
+python -m authorship streams                         # human vs mirror streams + parallelism
+python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
 python -m authorship cert <record-id> --out w.json   # export portable proof for one piece
 python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify it standalone
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)

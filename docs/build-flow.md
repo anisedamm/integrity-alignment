@@ -570,6 +570,36 @@ the same line the whole system draws. This is the final shape of "a backing anyo
 can use as evidence": the proof for a piece is portable, checkable by a stranger,
 and reveals tampering or a wrong key on its own.
 
+## Step 30 — Two parallel streams: human input vs. the mirror's expansion
+
+The `source` axis already says who produced each piece; read across the whole
+record it forms two streams running in parallel - what the human put in, and what
+the mirror expanded. `streams.py` makes them legible and gauges their
+**parallelism**: of the model-involved stream (mirror + collaboration), how much is
+**grounded** in the human stream (has a human ancestor via lineage) versus
+**untethered** (mirror thought with no human origin). High parallelism means the
+mirror is reflecting the author - the two streams running together; low means the
+mirror has drifted off on its own. It is the "distinguish a mirror from its author"
+thesis turned into a measure over the whole corpus, surfaced in `status` and the
+manifest. Descriptive, never a gate.
+
+## Step 31 — Gauging an input: purpose, coherence, and the noise threshold
+
+For incoming information, three honest questions answered together (`gauge`): is it
+**new**, what is its **purpose** (contribution), and does it **cohere** (is it
+corroborated). From those, a defining line for truth:
+
+    NOISE  = neither new nor independently corroborated.
+    SIGNAL = it advances the record (purpose) OR is backed by >= 2 distinct sources.
+
+So a genuinely new contribution is signal; a multiply-corroborated restatement is
+signal (it reinforces); but a redundant restatement that adds nothing and that no
+independent source backs is noise for truth. The **noise threshold** is an authored,
+calibrated proxy - the livable line, like every threshold here. "Purpose" is the
+information's *functional* contribution, measured; not the author's inner intent,
+which no system can read. The gauge classifies; it never blocks - a human still
+decides what to do with the noise.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

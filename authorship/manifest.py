@@ -30,6 +30,7 @@ from .alignment import alignment_of
 from .coherence import corpus_coherence
 from .ledger import GENESIS_HASH, Ledger, NON_WORK_KINDS
 from .revocation import disputed_ids, resweep
+from .streams import stream_view
 
 
 def _short(h: str, n: int = 12) -> str:
@@ -45,6 +46,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
     sweep = resweep(ledger)
     disputed = sorted(disputed_ids(ledger))
     coh = corpus_coherence(ledger)
+    sv = stream_view(ledger)
 
     lines = [
         "# Authorship manifest — defensive publication",
@@ -69,6 +71,8 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
             f"{t}×{n}"
             for t, n in sorted(Counter(r.info_type or "unknown" for r in ledger.records).items())
         ),
+        f"- streams: human×{len(sv.human)}, mirror×{len(sv.mirror)}, "
+        f"collaboration×{len(sv.collaboration)} (parallelism {sv.parallelism:.2f})",
     ]
     if keys:
         lines.append("- signing public key(s) — verify against these:")

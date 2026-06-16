@@ -32,6 +32,8 @@ from .manifest import build_manifest, write_manifest
 from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
+from .intent import gauge_input, NOISE_THRESHOLD
+from .streams import stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
@@ -325,6 +327,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"  standing:   {sweep.summary}")
     if disputed:
         print(f"  disputed:   {disputed}")
+    sv = stream_view(ledger)
+    print(f"  streams:    human x{len(sv.human)}, mirror x{len(sv.mirror)}, "
+          f"collab x{len(sv.collaboration)}; parallelism {sv.parallelism:.2f}")
     print(f"  coherence:  {coh.coherence:.2f} "
           f"({coh.largest_web}/{coh.pieces} in one web; {coh.components} component(s))"
           + (f"; islands {coh.isolated}" if coh.isolated else ""))
@@ -362,6 +367,17 @@ def cmd_verify_cert(args: argparse.Namespace) -> int:
     result = verify_certificate(cert, content=content, expected_public_key=args.pubkey)
     print(result.summary)
     return 0 if result.ok else 1
+
+
+def cmd_streams(args: argparse.Namespace) -> int:
+    print(stream_view(Ledger(args.ledger)).summary)
+    return 0
+
+
+def cmd_gauge(args: argparse.Namespace) -> int:
+    g = gauge_input(_read(args.file), Ledger(args.ledger), noise_threshold=args.threshold)
+    print(g.summary)
+    return 0 if g.is_signal else 1
 
 
 def cmd_anchor(args: argparse.Namespace) -> int:
@@ -516,6 +532,14 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("--repo", default=".")
     st.add_argument("--frame", default="truth_frame.json")
     st.set_defaults(func=cmd_status)
+
+    sm = sub.add_parser("streams", help="human vs mirror streams + their parallelism")
+    sm.set_defaults(func=cmd_streams)
+
+    ga = sub.add_parser("gauge", help="gauge an input: new? purpose? coherent? signal vs noise")
+    ga.add_argument("file")
+    ga.add_argument("--threshold", type=float, default=NOISE_THRESHOLD)
+    ga.set_defaults(func=cmd_gauge)
 
     it = sub.add_parser("init", help="drop-in: author-stamp this environment")
     it.add_argument("--root", default=".")
