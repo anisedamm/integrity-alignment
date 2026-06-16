@@ -1,7 +1,8 @@
-"""Tests for truth-as-completeness: proportional, aligned, thread-aware, neutral."""
+"""Tests for truth-as-coherence: the assembled picture, grounded threads, one web."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from authorship import Imprinter, Ledger, assess_truth, marginal_contribution
@@ -17,33 +18,35 @@ def _frame(elements, contradictions=None):
     return {"elements": elements, "contradictions": contradictions or []}
 
 
-def test_truth_is_proportional_not_absolute(tmp_path):
+def test_only_placed_elements_are_the_picture(tmp_path):
+    # An element with no held piece behind it is NOT a gap counted against us;
+    # it is simply not part of the current picture.
     imp = _imp(tmp_path)
     imp.imprint(text="piece a", author="x", title="A", artifact_id="a")
     frame = _frame([
         {"id": "e1", "resolved_by": ["a"], "requires": []},
-        {"id": "e2", "resolved_by": [], "requires": []},   # open piece, no resolver
+        {"id": "e2", "resolved_by": [], "requires": []},   # nothing placed -> not counted
     ])
     state = assess_truth(imp.ledger, frame)
-    assert state.completeness == 0.5          # half the known frame, not 1
-    assert state.held_elements == ["e1"]
-    assert state.unresolved == ["e2"]
+    assert state.picture == 1                  # the picture currently is 1 coherent element
+    assert state.coherence == 1.0             # of what is placed, all coheres
+    assert state.coherent == ["e1"]
 
 
-def test_thread_requires_its_premises(tmp_path):
+def test_a_conclusion_without_its_premise_does_not_cohere(tmp_path):
     imp = _imp(tmp_path)
     imp.imprint(text="conclusion piece", author="x", title="C", artifact_id="c")
-    # e2 depends on e1, but e1 has no held resolver -> the thread does not hold
     frame = _frame([
-        {"id": "e1", "resolved_by": [], "requires": []},
-        {"id": "e2", "resolved_by": ["c"], "requires": ["e1"]},
+        {"id": "e1", "resolved_by": [], "requires": []},        # premise not placed
+        {"id": "e2", "resolved_by": ["c"], "requires": ["e1"]},  # conclusion placed
     ])
     state = assess_truth(imp.ledger, frame)
-    assert "e2" not in state.held_elements    # a conclusion needs its premises
-    assert state.completeness == 0.0
+    assert state.picture == 0                  # the conclusion is ungrounded
+    assert "e2" in state.ungrounded
+    assert state.coherence == 0.0
 
 
-def test_contradiction_contests_and_holds_no_truth(tmp_path):
+def test_contradiction_contests_the_element(tmp_path):
     imp = _imp(tmp_path)
     imp.imprint(text="claim p", author="x", title="P", artifact_id="p")
     imp.imprint(text="claim q", author="y", title="Q", artifact_id="q")
@@ -52,37 +55,53 @@ def test_contradiction_contests_and_holds_no_truth(tmp_path):
         contradictions=[["p", "q"]],
     )
     state = assess_truth(imp.ledger, frame)
-    assert state.held_elements == []          # a forked thread holds no definitive truth
+    assert state.picture == 0
     assert state.contested == ["e1"]
 
 
-def test_marginal_does_this_get_closer_to_one(tmp_path):
+def test_connectedness_one_web_vs_fragments(tmp_path):
     imp = _imp(tmp_path)
-    imp.imprint(text="piece a", author="x", title="A", artifact_id="a")
-    imp.imprint(text="piece b", author="x", title="B", artifact_id="b")
+    for rid in ("a", "b", "c"):
+        imp.imprint(text=f"piece {rid}", author="x", title=rid, artifact_id=rid)
+    # e1<-e2 form one thread; e3 is a coherent but disconnected fragment
     frame = _frame([
         {"id": "e1", "resolved_by": ["a"], "requires": []},
-        {"id": "e2", "resolved_by": ["b"], "requires": []},
+        {"id": "e2", "resolved_by": ["b"], "requires": ["e1"]},
+        {"id": "e3", "resolved_by": ["c"], "requires": []},
     ])
-    assert marginal_contribution("a", imp.ledger, frame) > 0   # advances the frame
-    # a record that resolves nothing in the frame does not advance it
-    imp.imprint(text="unused piece", author="x", title="U", artifact_id="u")
-    assert marginal_contribution("u", imp.ledger, frame) == 0.0
+    state = assess_truth(imp.ledger, frame)
+    assert state.picture == 3
+    assert state.largest_web == 2              # e1-e2 connected; e3 alone
+    assert state.fragments == ["e3"]
+    assert state.connectedness < 1.0
 
 
-def test_retracted_piece_stops_counting(tmp_path):
+def test_marginal_is_coherent_elements_resting_on_a_piece(tmp_path):
+    imp = _imp(tmp_path)
+    imp.imprint(text="premise", author="x", title="A", artifact_id="a")
+    imp.imprint(text="conclusion", author="x", title="B", artifact_id="b")
+    frame = _frame([
+        {"id": "e1", "resolved_by": ["a"], "requires": []},
+        {"id": "e2", "resolved_by": ["b"], "requires": ["e1"]},
+    ])
+    # removing the premise piece collapses both its element and the conclusion
+    assert marginal_contribution("a", imp.ledger, frame) == 2
+    assert marginal_contribution("b", imp.ledger, frame) == 1
+
+
+def test_retracted_piece_leaves_the_picture(tmp_path):
     imp = _imp(tmp_path)
     imp.imprint(text="piece a", author="x", title="A", artifact_id="a")
     frame = _frame([{"id": "e1", "resolved_by": ["a"], "requires": []}])
-    assert assess_truth(imp.ledger, frame).completeness == 1.0
+    assert assess_truth(imp.ledger, frame).picture == 1
     imp.retract(target_id="a", author="x", reason="withdrawn")
-    assert assess_truth(imp.ledger, frame).completeness == 0.0   # held truth recedes
+    assert assess_truth(imp.ledger, frame).picture == 0
 
 
-def test_repo_frame_is_partial_and_honest():
-    # The shipped frame leaves the absolute-external-time element open (OTS is
-    # network-gated), so the repo's own truth is high but deliberately below 1.
+def test_repo_frame_is_a_coherent_fragment_not_the_whole():
     ledger = Ledger(Path(__file__).resolve().parents[1] / "authorship_ledger.jsonl")
-    state = assess_truth(ledger, __import__("json").loads(REPO_FRAME.read_text()))
-    assert 0.0 < state.completeness < 1.0
-    assert "absolute-external-time" in state.unresolved
+    state = assess_truth(ledger, json.loads(REPO_FRAME.read_text()))
+    assert state.picture == 4                  # four coherent elements placed
+    assert state.coherence == 1.0             # they hold together
+    assert state.connectedness == 1.0         # as one web
+    assert "absolute-external-time" not in state.coherent   # unplaced, not a gap

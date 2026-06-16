@@ -394,6 +394,34 @@ self-authored piece with downstream-but-same-author derivations shows influence
 without truth (e.g. `0.00/2`), exactly as it should: building on your own work is
 influence, not independent corroboration.
 
+## Step 21 — Truth reframed: coherence of the picture, not a count of gaps
+
+A correction that changes the measure. Truth is **not** "how many elements we
+still need" (a checklist of gaps), and not "truth = 1". It is the **coherence of
+the framework within the universal totality of the correct puzzle of information
+threads**: of the elements we have *placed*, how much of the picture holds
+together as one grounded, contradiction-free web. The question becomes "how much
+of the truth *is* this picture currently?"
+
+So the denominator changed - from "the declared frame (held / total)" to "the
+assembled picture (the elements a held piece actually stands behind)". An element
+with no piece behind it is simply **not part of the picture**, never a gap counted
+against it. `truth.py` now reports:
+
+- **picture** - how many coherent elements the picture currently *is* (held,
+  grounded, uncontested);
+- **coherence** - of the placed elements, the fraction that hold together (a
+  dangling conclusion or a contradiction does not cohere);
+- **connectedness** - whether the coherent threads form one puzzle or several
+  fragments (the universal totality is one fully-connected web).
+
+`coherence = 1.00` is honest precisely because it is *of the current picture* - it
+says the threads you have hang together, not that you hold the whole truth. The
+whole is the universal totality, approached by weaving in more correct threads,
+never asserted reached. Marginal becomes structural: a piece's contribution is how
+many coherent elements rest on it (remove `information-framework` and all four
+elements dangle - it carries 4). Still descriptive, still neutral.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

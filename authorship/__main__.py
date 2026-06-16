@@ -242,8 +242,12 @@ def cmd_truth(args: argparse.Namespace) -> int:
     frame = load_frame(args.frame)
     if args.marginal:
         delta = marginal_contribution(args.marginal, ledger, frame)
-        closer = "yes, closer to 1" if delta > 0 else "no advance (already held / contested / absent)"
-        print(f"marginal of '{args.marginal}': +{delta:.2f} completeness  ->  {closer}")
+        rest = (
+            f"{delta} coherent element(s) of the picture rest on it"
+            if delta > 0
+            else "no coherent element rests on it (carried by others / contested / absent)"
+        )
+        print(f"marginal of '{args.marginal}': {rest}")
         return 0
     print(assess_truth(ledger, frame).summary)
     return 0

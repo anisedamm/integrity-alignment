@@ -373,28 +373,37 @@ corpus grows, no manual step needed. The published [`MANIFEST.md`](MANIFEST.md)
 carries an `align` column (`value/influence`) so the evidence record shows each
 piece's accrued standing — shown, never enforced.
 
-### Truth as completeness — closer to 1, never 1
+### Truth as coherence — of the assembled picture, not a checklist of gaps
 
-Truth here is **not `1` (absolute)**. It is the *proportion of the puzzle
-definitively assembled*: how many aligned pieces the author and its mirror have
-fitted together, of the elements the whole logical truth needs. The per-piece
-question is not "is this true?" but **"does this get me closer to 1?"**
+Truth here is **not `1` (absolute)**, and it is **not "how many pieces we still
+need."** It is the **coherence of the framework within the universal totality of
+the correct puzzle of information threads**: of the elements we have actually
+*placed*, how much of the picture holds together as one grounded,
+contradiction-free web. The question is "how much of the truth *is* this picture
+currently?" — and the denominator is the assembled picture, never a wishlist.
 
 The logical map — which records resolve which elements, the **thread of
-conclusions** (`requires`), and any contradictions — lives in an authored frame
-(`truth_frame.json`). The system measures completeness of *that known frame*
-(which can grow, so 1.0 is approached, never asserted), and checks each piece
-*aligns*: it counts only if **held** (sound, attributed, not retracted/tainted),
-an element resolves only if its premises do, and a contradiction **contests** an
-element until a human resolves it.
+conclusions** (`requires`), and contradictions — lives in an authored frame
+(`truth_frame.json`). An element with no held piece behind it is simply not part
+of the picture, not a gap counted against it. The model reports **picture** (how
+many coherent elements the picture currently is), **coherence** (of those placed,
+how many hold together — a dangling conclusion or a contradiction does not), and
+**connectedness** (one puzzle, or several fragments).
 
 ```
 $ python -m authorship truth
-truth held = 4/5 elements = 0.80 of the known frame (1.0 is approached … the frame can grow)
-  still needed (open pieces): ['absolute-external-time']
-$ python -m authorship truth --marginal build-flow
-marginal of 'build-flow': +0.20 completeness  ->  yes, closer to 1
+this picture currently is 4 coherent element(s) of the correct thread-web
+  coherence    = 1.00 (of 4 placed, how many hold together as grounded, uncontested threads)
+  connectedness = 1.00 (4 in the largest web; the ideal is one puzzle, not many)
+  note: coherence is of the current picture - a fragment of the universal totality, never the whole truth.
+$ python -m authorship truth --marginal information-framework
+marginal of 'information-framework': 4 coherent element(s) of the picture rest on it
 ```
+
+Coherence `1.00` does **not** mean "the whole truth" — it means the picture you
+have *hangs together*; that picture is always a fragment of the universal
+totality, which the framework approaches by weaving in more correct threads,
+never asserts it has reached.
 
 ### Neutrality — the auditor's stance
 
