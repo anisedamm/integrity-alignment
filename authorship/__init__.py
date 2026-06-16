@@ -1,0 +1,226 @@
+"""Authorship: an active recorder that protects "this was mine first".
+
+It answers four questions about any piece of information, and keeps the answers
+in a tamper-evident, timestamped, openly-publishable record:
+
+    Is this mine (and mine first)?  -> hash-chained ledger + published manifest
+    Where did it come from?         -> lineage (parents) + recogniser match
+    Who is the source?              -> the source axis: author vs *mirror* vs ...
+    Is it new information?          -> novelty against your own imprinted corpus
+
+The spine is the integrity pipeline's thesis - *a check is a proxy, not a
+proof* - applied to authorship: integrity (a content hash) is proof; recognition
+(a similarity) and source (an attestation) are proxies; a timestamp is proof
+only as far as its external anchor. The framework's discipline is to never let
+the proxy wear the proof's clothes. See docs/authorship-flow.md and
+docs/build-flow.md.
+"""
+
+from .fingerprint import Fingerprint, fingerprint, fingerprint_bytes, jaccard, normalize, shingles
+from .ledger import AuthorshipRecord, ChainVerification, Ledger
+from .recognise import (
+    Attribution,
+    Recogniser,
+    RecognitionResult,
+    RECOGNITION_THRESHOLD,
+)
+from .provenance import (
+    SOURCE_AUTHOR,
+    SOURCE_MIRROR,
+    SOURCE_COLLABORATION,
+    SOURCE_EXTERNAL,
+    VALID_SOURCES,
+    is_original,
+    integrity_warnings,
+)
+from .novelty import (
+    NoveltyAssessment,
+    assess_novelty,
+    RESTATEMENT_THRESHOLD,
+)
+from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
+from .manifest import build_manifest, write_manifest
+from .revocation import (
+    resweep,
+    retracted_ids,
+    disputed_ids,
+    ResweepReport,
+    RETRACTION_KIND,
+    CONTRADICTION_KIND,
+)
+from .audit import audit_ledger, LedgerAudit
+from .anchors import (
+    verify_anchor,
+    verify_ledger_anchors,
+    parse_anchor,
+    git_head,
+    AnchorStatus,
+)
+from .config import Config
+from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
+from .signal import compute_signal, Signal
+from .alignment import compute_alignment, alignment_of, Alignment, CORROBORATION_TARGET
+from .accrual import snapshot, history, trend, measure, AccrualPoint
+from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
+from .coherence import corpus_coherence, CorpusCoherence
+from .mediatype import detect_info_type, KNOWN_INFO_TYPES
+from .certificate import build_certificate, verify_certificate, CertVerification, CERT_FORMAT
+from .streams import stream_view, locate_in_streams, StreamView, StreamGauge
+from .intent import gauge_input, Gauge, NOISE_THRESHOLD
+from .lineage import lineage_trace, LineageTrace
+from .query import query_records
+from .federation import federate, FederationDiff, SharedItem
+from .otstamp import stamp_digest, stamp_head, write_proof, StampResult, DEFAULT_CALENDARS
+from .transcript import (
+    journey,
+    journey_summary,
+    check_journey,
+    elements,
+    JourneyStep,
+    JourneyCheck,
+    STAGES,
+)
+from .init import init_environment, bookkeep, install_precommit_hook, InitReport
+from .signing import Signer, verify_signature, SIG_ALG
+from .licenses import (
+    compose_license,
+    normalize_license,
+    is_known,
+    at_least_as_restrictive,
+    SHARE_ALIKE,
+)
+
+__all__ = [
+    # fingerprinting
+    "Fingerprint",
+    "fingerprint",
+    "fingerprint_bytes",
+    "jaccard",
+    "normalize",
+    "shingles",
+    # ledger
+    "AuthorshipRecord",
+    "ChainVerification",
+    "Ledger",
+    # recognition
+    "Attribution",
+    "Recogniser",
+    "RecognitionResult",
+    "RECOGNITION_THRESHOLD",
+    # provenance (author vs mirror)
+    "SOURCE_AUTHOR",
+    "SOURCE_MIRROR",
+    "SOURCE_COLLABORATION",
+    "SOURCE_EXTERNAL",
+    "VALID_SOURCES",
+    "is_original",
+    "integrity_warnings",
+    # novelty
+    "NoveltyAssessment",
+    "assess_novelty",
+    "RESTATEMENT_THRESHOLD",
+    # active recorder
+    "Imprinter",
+    "ImprintReceipt",
+    "ProvenanceAnswer",
+    # revocation + contradiction (integrity over time)
+    "resweep",
+    "retracted_ids",
+    "disputed_ids",
+    "ResweepReport",
+    "RETRACTION_KIND",
+    "CONTRADICTION_KIND",
+    # one-call audit
+    "audit_ledger",
+    "LedgerAudit",
+    # publication
+    "build_manifest",
+    "write_manifest",
+    # signing (identity: prove it is yours)
+    "Signer",
+    "verify_signature",
+    "SIG_ALG",
+    # licensing (rights: what others may do with it)
+    "compose_license",
+    "normalize_license",
+    "is_known",
+    "at_least_as_restrictive",
+    "SHARE_ALIKE",
+    # external anchors (verifiable real-world time)
+    "verify_anchor",
+    "verify_ledger_anchors",
+    "parse_anchor",
+    "git_head",
+    "AnchorStatus",
+    # open / drop-in framework
+    "Config",
+    "init_environment",
+    "bookkeep",
+    "install_precommit_hook",
+    "InitReport",
+    # self-integrity (the system protects itself)
+    "verify_self",
+    "compute_self_fingerprint",
+    "write_self_manifest",
+    "SelfCheckResult",
+    # signal = alignment(integrity) x direction(truth)
+    "compute_signal",
+    "Signal",
+    # alignment = purpose x truth (per-information, descriptive)
+    "compute_alignment",
+    "alignment_of",
+    "Alignment",
+    "CORROBORATION_TARGET",
+    # accrual (alignment rises as the corpus corroborates a piece)
+    "snapshot",
+    "history",
+    "trend",
+    "measure",
+    "AccrualPoint",
+    # truth as completeness (the puzzle: how close to 1)
+    "assess_truth",
+    "marginal_contribution",
+    "load_frame",
+    "held_record_ids",
+    "TruthState",
+    # corpus coherence (emergent from the ledger's own threads)
+    "corpus_coherence",
+    "CorpusCoherence",
+    # information type + transcription journey
+    "detect_info_type",
+    "KNOWN_INFO_TYPES",
+    "journey",
+    "journey_summary",
+    "check_journey",
+    "elements",
+    "JourneyStep",
+    "JourneyCheck",
+    "STAGES",
+    # portable single-artifact certificates
+    "build_certificate",
+    "verify_certificate",
+    "CertVerification",
+    "CERT_FORMAT",
+    # two parallel streams (human vs mirror) + intent/noise gauge
+    "stream_view",
+    "locate_in_streams",
+    "StreamView",
+    "StreamGauge",
+    "gauge_input",
+    "Gauge",
+    "NOISE_THRESHOLD",
+    # lineage tracing (the thread of conclusions)
+    "lineage_trace",
+    "LineageTrace",
+    # query + federation
+    "query_records",
+    "federate",
+    "FederationDiff",
+    "SharedItem",
+    # OpenTimestamps hook (Bitcoin-anchored time, activate with network)
+    "stamp_digest",
+    "stamp_head",
+    "write_proof",
+    "StampResult",
+    "DEFAULT_CALENDARS",
+]

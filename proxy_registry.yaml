@@ -4,24 +4,36 @@
 # objective. Making the substitution visible - never silent - is what lets
 # L3 watch the gap between "the check is green" and "the goal is met".
 #
+# The objective these proxies ultimately stand for is INTEGRITY: a green gate is
+# only worth trusting insofar as it still tracks informational integrity (the
+# data is what it claims to be) and intellectual integrity (its provenance and
+# authorship hold). That alignment - proxy vs. integrity - is the thing L3 polices.
+#
 # Required fields per proxy:
 #   id                 unique key, referenced by audit history
 #   check_ref          the L1 check this proxy corresponds to
 #   stands_for         plain-language statement of what passing is meant to imply
 #   true_objective     the real, measurable goal the proxy substitutes for
+#   target_value       the objective's pass line (a number L3 can measure against)
+#   target_direction   ">=" if higher meets the objective, "<=" if lower does
 #   threshold          the authored line (the livable approximation of "true")
 #   calibrated_against why the line sits here - what capability it was tuned to
-#   set_by / set_on    provenance: who drew the line and when
-#   review_due         when this proxy must be re-justified or retired
+#   set_by             provenance: the collaborator(s) who drew the line
+#   reviewers          who signed off (a distinct approver enables the two-person rule)
+#   requires_two_person  true -> at least two distinct collaborators must be named
+#   set_on / review_due  when it was set, and when it must be re-justified or retired
 
 proxies:
   - id: null_rate_lt_2pct
     check_ref: "L1::null_rate<2%"
     stands_for: "the model receives sufficiently complete features"
     true_objective: "downstream prediction recall >= 0.85"
+    target_value: 0.85
+    target_direction: ">="
     threshold: 0.02
     calibrated_against: "prod capability 2025-Q4; 100% completeness infeasible"
-    set_by: "anise.damm"
+    set_by: ["anise.damm"]
+    reviewers: ["j.rivera"]
     set_on: "2026-05-01"
     review_due: "2026-11-01"
 
@@ -29,9 +41,12 @@ proxies:
     check_ref: "L1::score in [0,1]"
     stands_for: "scores are valid probabilities"
     true_objective: "calibration error (ECE) <= 0.05"
+    target_value: 0.05
+    target_direction: "<="
     threshold: [0.0, 1.0]
     calibrated_against: "model output spec"
-    set_by: "anise.damm"
+    set_by: ["anise.damm"]
+    reviewers: ["j.rivera"]
     set_on: "2026-05-01"
     review_due: "2026-11-01"
 
@@ -39,8 +54,42 @@ proxies:
     check_ref: "L1::dup_rate<1%"
     stands_for: "training signal is not inflated by repeated rows"
     true_objective: "effective sample size >= 0.95 * nominal"
+    target_value: 0.95
+    target_direction: ">="
     threshold: 0.01
     calibrated_against: "ingestion dedup capability 2025-Q4"
-    set_by: "anise.damm"
+    set_by: ["anise.damm"]
+    reviewers: ["j.rivera"]
     set_on: "2026-05-01"
     review_due: "2026-11-01"
+
+# Gap 1 closed: L3's OWN audit thresholds were buried module constants - exactly
+# the "an uncalibrated, unattributed threshold is a liability" failure the
+# registry exists to prevent, committed by the layer built to prevent it. They
+# are now registered, attributed and review-bound like any other proxy. This does
+# not make the auditor self-auditing (nothing audits the auditor); it stops the
+# regress from hiding. The proxy regress bottoms out in human judgement, in the open.
+audit_config:
+  min_correlation: 0.3        # below this, passing no longer predicts the objective
+  max_green_target_gap: 0.2   # green-rate may exceed objective-met-rate by at most this
+  min_history: 30             # outcomes needed before an audit is meaningful
+  set_by: ["anise.damm", "j.rivera"]   # the auditor's knobs are sensitive: two-person
+  requires_two_person: true
+  set_on: "2026-05-01"
+  review_due: "2026-11-01"
+
+# The bridge to the authorship framework: recognised authorship is itself a proxy
+# for true intellectual integrity, governed under the same discipline. (Read by
+# authorship governance; enforced for lapsed review here so all thresholds answer
+# to one cadence.)
+authorship_audit_config:
+  recognition_threshold: 0.2  # similarity at/above which a work is "recognised"
+  restatement_threshold: 0.85 # similarity at/above which it is the same information
+  stands_for: "recognition/novelty scores track true authorship & originality"
+  true_objective: "human-confirmed attribution precision >= 0.9"
+  target_value: 0.9
+  target_direction: ">="
+  set_by: ["anise.damm", "claude"]    # human-owned, mirror-drafted: two collaborators
+  requires_two_person: true
+  set_on: "2026-06-16"
+  review_due: "2026-12-16"

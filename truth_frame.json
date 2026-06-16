@@ -1,0 +1,37 @@
+{
+  "title": "The logical frame of this framework's own truth",
+  "note": "An authored map of the puzzle: which imprinted pieces resolve which elements, the thread of conclusions (requires), and any contradictions. The author and its mirror assemble it; the system measures the COHERENCE of the assembled picture - of the elements actually placed, how many hold together as one grounded, contradiction-free web. An element with no held piece behind it (e.g. absolute-external-time) is simply not part of the current picture, not a gap counted against it. Coherence is of the current picture: a fragment of the universal totality, never the whole truth.",
+  "elements": [
+    {
+      "id": "what-is-a-check",
+      "question": "What is a check, fundamentally? (a proxy, not a proof)",
+      "resolved_by": ["information-framework"],
+      "requires": []
+    },
+    {
+      "id": "what-the-system-does",
+      "question": "What does the whole system do?",
+      "resolved_by": ["information-readme"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "how-authorship-is-proven",
+      "question": "How is authorship recorded and proven over time?",
+      "resolved_by": ["authorship-flow"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "how-it-was-built",
+      "question": "How was the system built, piece by piece, with its reasoning?",
+      "resolved_by": ["build-flow"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "absolute-external-time",
+      "question": "How is absolute wall-clock time proven to a third party (beyond a git lower-bound)?",
+      "resolved_by": [],
+      "requires": ["how-authorship-is-proven"]
+    }
+  ],
+  "contradictions": []
+}

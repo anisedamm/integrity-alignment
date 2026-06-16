@@ -6,7 +6,14 @@ pyyaml>=6.0
 # Test
 pytest>=7.0
 
-# Production swap-ins (optional; the layer contracts are unchanged):
+# The authorship/ framework (recognition + timestamped ledger + Ed25519 signing)
+# is pure standard library and needs nothing here. The signature primitive is
+# the vendored RFC 8032 reference (authorship/_ed25519.py), so identity proof
+# works with no dependency.
+
+# Production swap-ins (optional; the contracts are unchanged):
 #   L1 Integrity   -> pandera, great-expectations
 #   L2 Observation -> evidently, whylogs, deepchecks
 #   L3 Alignment   -> prefect or dagster (orchestration), a metrics store
+#   Authorship     -> datasketch (scalable MinHash/LSH), an RFC-3161 / Open-
+#                     Timestamps client to anchor the ledger to external time
