@@ -41,6 +41,13 @@ def test_dispute_requires_existing_records(tmp_path):
         imp.dispute(a_id="p", b_id="nope", author="z", reason="x")
 
 
+def test_dispute_needs_two_distinct_records(tmp_path):
+    imp = _imp(tmp_path)
+    imp.imprint(text=P, author="x", title="P", artifact_id="p")
+    with pytest.raises(ValueError):
+        imp.dispute(a_id="p", b_id="p", author="z", reason="self")
+
+
 def test_contested_pieces_leave_the_coherent_picture(tmp_path):
     imp = _imp(tmp_path)
     imp.imprint(text=P, author="x", title="P", artifact_id="p")

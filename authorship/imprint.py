@@ -251,7 +251,8 @@ class Imprinter:
         status = "active"
         if recognition.best is not None and recognition.tier in ("VERBATIM", "RECOGNISED"):
             matched = next(
-                (r for r in self.ledger.records if r.id == recognition.best.record_id),
+                (r for r in reversed(self.ledger.records)
+                 if r.id == recognition.best.record_id),
                 None,
             )
             if matched is not None:
@@ -318,6 +319,8 @@ class Imprinter:
         resolves the fork (retract one, or retract the contradiction). It is a
         chained, attributable record, so who disputed what, and when, is provable.
         """
+        if a_id == b_id:
+            raise ValueError("a contradiction needs two distinct records")
         ids = {r.id for r in self.ledger.records}
         missing = [x for x in (a_id, b_id) if x not in ids]
         if missing:

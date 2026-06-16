@@ -41,7 +41,8 @@ class CertVerification:
 
 def build_certificate(ledger: Ledger, record_id: str) -> dict:
     """Export a single record as a self-contained certificate."""
-    rec = next((r for r in ledger.records if r.id == record_id), None)
+    # The latest record for an id is its current version (re-imprints append).
+    rec = next((r for r in reversed(ledger.records) if r.id == record_id), None)
     if rec is None:
         raise KeyError(f"no record '{record_id}' in the ledger")
     return {"format": CERT_FORMAT, "record": asdict(rec)}

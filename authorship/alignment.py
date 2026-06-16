@@ -167,10 +167,13 @@ def alignment_of(
     it or by deriving from it - and its influence (downstream pieces) grows.
     """
     records = [r for r in ledger.records]
-    rec = next((r for r in records if r.id == record_id and r.kind not in NON_WORK_KINDS), None)
+    # Use the latest record for this id (a re-imprint appends a new version).
+    rec, pos = None, -1
+    for i, r in enumerate(records):
+        if r.id == record_id and r.kind not in NON_WORK_KINDS:
+            rec, pos = r, i
     if rec is None:
         raise KeyError(f"no record '{record_id}' in the ledger")
-    pos = records.index(rec)
     prior = [r for r in records[:pos] if r.kind not in NON_WORK_KINDS]
 
     # purpose = novelty at creation: contribution beyond what already existed.

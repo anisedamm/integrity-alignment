@@ -628,6 +628,29 @@ coherence and the streams all already ride. An origin rests on nothing; a leaf i
 built on by nothing; everything between names both sides. Read-only, descriptive -
 it traces the thread, it does not judge it.
 
+## Step 34 — A second review pass: edges hardened
+
+Running the whole system end to end surfaced ergonomic and consistency gaps (not
+core-logic failures), each fixed with a regression test:
+
+- **Clean CLI errors.** Missing record (`trace`/`accrue`/`cert`), a missing file,
+  and malformed certificate JSON raised raw tracebacks. `main` now catches the
+  user-facing exceptions (ValueError - which covers JSON/Unicode decode errors -
+  KeyError, OSError) and prints `error: ...` with exit 1.
+- **Binary `imprint`.** `imprint` read files as text and crashed on a photo. It
+  now reads bytes, hashes binary content for integrity, and records the detected
+  type - so any input can be imprinted, not only text.
+- **Latest-version lookups.** Re-imprinting an id appends a new version (which
+  `bookkeep` does for edited files), but `cert` and `alignment_of` returned the
+  *first* version while `trace` used the *latest* - inconsistent. All id lookups
+  now return the latest (current) version.
+- **Distinct disputes.** `dispute a a` is refused: a contradiction needs two
+  distinct records.
+
+The suite grew 187 -> 198. The lesson is the project's own: a system that vouches
+for integrity has to be poked at its edges, and report cleanly when it cannot do
+what it was asked - never crash, never a false green.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

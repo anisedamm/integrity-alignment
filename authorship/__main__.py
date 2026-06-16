@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -99,10 +100,15 @@ def _pipeline() -> list[str] | None:
 def cmd_imprint(args: argparse.Namespace) -> int:
     imprinter = _imprinter(args)
     artifact_id = args.id or Path(args.file).stem
-    text = _read(args.file)
-    info_type = args.type or detect_info_type(args.file, text.encode("utf-8"))
+    raw = Path(args.file).read_bytes()
+    try:                                    # text artifact gets the full treatment
+        text, data = raw.decode("utf-8"), None
+    except UnicodeDecodeError:              # binary (a photo, ...) -> hash the bytes
+        text, data = "", raw
+    info_type = args.type or detect_info_type(args.file, raw)
     receipt = imprinter.imprint(
         text=text,
+        data=data,
         author=args.author,
         title=args.title or artifact_id,
         artifact_id=artifact_id,
@@ -604,7 +610,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (ValueError, KeyError, OSError) as exc:
+        # Clean message for user-facing errors (bad input, missing record/file,
+        # malformed JSON/cert, unreadable bytes) instead of a raw traceback.
+        # ValueError covers JSONDecodeError and UnicodeDecodeError.
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
