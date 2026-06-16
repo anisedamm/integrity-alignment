@@ -49,6 +49,10 @@ from .anchors import (
     git_head,
     AnchorStatus,
 )
+from .config import Config
+from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
+from .signal import compute_signal, Signal
+from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
     compose_license,
@@ -117,4 +121,18 @@ __all__ = [
     "parse_anchor",
     "git_head",
     "AnchorStatus",
+    # open / drop-in framework
+    "Config",
+    "init_environment",
+    "bookkeep",
+    "install_precommit_hook",
+    "InitReport",
+    # self-integrity (the system protects itself)
+    "verify_self",
+    "compute_self_fingerprint",
+    "write_self_manifest",
+    "SelfCheckResult",
+    # signal = alignment(integrity) x direction(truth)
+    "compute_signal",
+    "Signal",
 ]

@@ -30,6 +30,10 @@ from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
+from .config import Config
+from .init import bookkeep, init_environment
+from .selfcheck import verify_self
+from .signal import compute_signal
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import resweep
@@ -170,6 +174,36 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_init(args: argparse.Namespace) -> int:
+    report = init_environment(
+        args.root, author=args.author, license=args.license,
+        source=args.source, install_hook=args.hook, signer=_signer(args),
+    )
+    print(f"author-stamped '{args.root}' as {args.author}")
+    print(f"  {report.summary}")
+    if args.hook:
+        print("  installed pre-commit hook (auto-bookkeeper)")
+    return 0
+
+
+def cmd_bookkeep(args: argparse.Namespace) -> int:
+    report = bookkeep(args.root, signer=_signer(args))
+    print(report.summary)
+    return 0
+
+
+def cmd_selfcheck(args: argparse.Namespace) -> int:
+    result = verify_self()
+    print(result.summary)
+    return 0 if result.ok else 1
+
+
+def cmd_signal(args: argparse.Namespace) -> int:
+    sig = compute_signal(Ledger(args.ledger), repo=args.repo)
+    print(sig.verdict)
+    return 0 if sig.value else 1
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -277,6 +311,29 @@ def build_parser() -> argparse.ArgumentParser:
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
     an.set_defaults(func=cmd_anchor)
+
+    it = sub.add_parser("init", help="drop-in: author-stamp this environment")
+    it.add_argument("--root", default=".")
+    it.add_argument("--author", required=True, help="who owns this environment's record")
+    it.add_argument("--license", help="default license for stamped files")
+    it.add_argument("--source", default=SOURCE_AUTHOR)
+    it.add_argument("--hook", action="store_true", help="install a git pre-commit auto-bookkeeper")
+    it.add_argument("--sign", action="store_true")
+    it.add_argument("--key")
+    it.set_defaults(func=cmd_init)
+
+    bk = sub.add_parser("bookkeep", help="imprint new/changed files + refresh manifest")
+    bk.add_argument("--root", default=".")
+    bk.add_argument("--sign", action="store_true")
+    bk.add_argument("--key")
+    bk.set_defaults(func=cmd_bookkeep)
+
+    sc = sub.add_parser("selfcheck", help="verify the framework's own code is untampered")
+    sc.set_defaults(func=cmd_selfcheck)
+
+    sg = sub.add_parser("signal", help="signal = alignment(integrity) x direction(truth)")
+    sg.add_argument("--repo", default=".")
+    sg.set_defaults(func=cmd_signal)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")

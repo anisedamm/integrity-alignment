@@ -236,6 +236,46 @@ result = Recogniser(ledger).recognise(open("suspect.md").read())
 print(result.verdict)                  # VERBATIM / RECOGNISED (proxy) / UNRECOGNISED
 ```
 
+### Open & drop-in: stamp any environment in one command
+
+The framework is meant to be an **open backing anyone can use** — not tied to one
+owner. Drop it into any repo and it author-stamps the whole environment for
+*whoever runs it*, then keeps the books automatically:
+
+```bash
+python -m authorship init --author "you" --license MIT --hook  # stamp + install auto-bookkeeper
+python -m authorship bookkeep                                   # imprint new/changed files, refresh manifest
+python -m authorship selfcheck                                  # the framework verifies its OWN code is untampered
+python -m authorship signal                                     # the one verdict (below)
+```
+
+`init` writes a portable `.authorship.json` (identity + what to track), imprints
+every tracked file with a git anchor, and publishes `MANIFEST.md`. `--hook`
+installs a git pre-commit hook so new work is booked before every commit.
+
+### signal = alignment(integrity) × direction(truth)
+
+The system's purpose, computed as one verdict — a **product**, so both must hold:
+
+- **alignment(integrity)** — is the thing sound? The framework's own code matches
+  its fingerprint (`selfcheck`), the chain is intact, every signature verifies. A
+  tampered auditor vouches for nothing.
+- **direction(truth)** — is it pointed at the truth? Every anchor resolves to a
+  real witness and every record names its owner and provenance.
+
+```
+$ python -m authorship signal
+signal = alignment(integrity)=1 x direction(truth)=1 = 1  ->  trustworthy backing for truth
+```
+
+If either factor is `0`, `signal = 0` and the verdict says which and why — a
+failsafe is trustworthy or it is not; there is no partial credit. The framework
+also protects **itself**: `selfcheck` records every package source file's hash in
+`authorship/self_manifest.json` and verifies the running code against it, so
+tampering with the auditor is tamper-*evident* (committed, git-anchored, CI-gated)
+even though — like every claim here — it bottoms out, honestly, in a human reading
+a diff.
+
 Same idea from the command line (defaults to `authorship_ledger.jsonl`):
 
 ```bash

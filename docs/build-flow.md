@@ -257,6 +257,34 @@ anchor points nowhere. The job checks out full history (`fetch-depth: 0`) so the
 `git:` anchors can be resolved against the commits they name. The system now
 guards its own integrity the same way it asks you to guard yours.
 
+## Step 15 — Open, drop-in, self-protecting: the system as a backing for anyone
+
+The framework stops being *one person's* ledger and becomes an **open backing**
+anything can align to. Three moves:
+
+- **Portable identity.** `config.py` holds author/defaults in a small JSON, so the
+  same code author-stamps any environment for whoever runs it - nothing is wired
+  to one owner.
+- **Drop-in auto-stamp.** `init` scans a repo, imprints every tracked file with a
+  git anchor, publishes the manifest, and (with `--hook`) installs a pre-commit
+  auto-bookkeeper. `bookkeep` re-imprints only what changed. Drop the framework in,
+  and the environment becomes a tamper-evident, attributable record in one command.
+- **It protects itself.** `selfcheck` fingerprints the framework's own source and
+  verifies the running code against `self_manifest.json` - the auditor auditing
+  itself. Tamper-evident, not tamper-proof; the regress is acknowledged and bottoms
+  out, as always, in a human reading a diff in the open.
+
+And the capstone - the equation the whole project has been circling:
+
+> **signal(purpose) = alignment(integrity) × direction(truth)**
+
+`signal.py` computes it. A *product*: alignment(integrity) is "is the thing (and
+the auditor) sound?"; direction(truth) is "does it point at real, attributed
+sources?". Either factor at zero zeros the signal - a failsafe is trustworthy or
+it is not. When both hold, the system is exactly what it set out to be: a backing
+that distinguishes and protects truth. CI now runs `selfcheck`, `audit`, `anchor`
+and `signal` on every push, so the repository proves its own signal == 1.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

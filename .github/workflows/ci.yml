@@ -51,5 +51,7 @@ jobs:
 
       - name: Authorship integrity self-check
         run: |
-          python -m authorship audit        # chain + signatures + standing + manifest freshness
+          python -m authorship selfcheck     # the framework's own code is untampered
+          python -m authorship audit         # chain + signatures + standing + manifest freshness
           python -m authorship anchor        # every external anchor resolves to its witness
+          python -m authorship signal        # signal = alignment(integrity) x direction(truth) == 1
