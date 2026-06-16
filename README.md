@@ -533,6 +533,7 @@ python -m authorship resweep                        # what is retracted or linea
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
+python -m authorship ots-stamp                       # anchor the head to Bitcoin time (OpenTimestamps; needs network)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
 python -m authorship streams                         # human vs mirror streams + parallelism
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
@@ -556,8 +557,11 @@ the chain to a witness whose clock you do not control. Each record's
 lower bound on the record's age, and (once pushed) GitHub's clock, not yours.
 RFC-3161 / OpenTimestamps anchors drop into the same `anchors.verify_anchor`
 interface; where no such service is reachable they are reported as *unverified*,
-never faked. `created_claimed` is the author's unverified assertion; `recorded_at`
-is what the chain attests. The design reasoning is in
+never faked. The **OpenTimestamps hook is wired** (`python -m authorship ots-stamp`):
+it submits the chain head's hash to public OTS calendars for a Bitcoin-anchored
+timestamp — a witness *no party controls* — and is dormant only where the network
+is blocked (it then reports so and fakes nothing). `created_claimed` is the
+author's unverified assertion; `recorded_at` is what the chain attests. The design reasoning is in
 [`docs/authorship-flow.md`](docs/authorship-flow.md); the step-by-step build
 journal — a living document, imprinted alongside the code — is in
 [`docs/build-flow.md`](docs/build-flow.md).

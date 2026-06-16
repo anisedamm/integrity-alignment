@@ -65,6 +65,13 @@ def verify_anchor(anchor: str, repo: str = ".") -> AnchorStatus:
         return AnchorStatus(
             anchor, scheme, True, ts, "commit resolves; its date is a lower-bound witness"
         )
+    if scheme == "ots":
+        try:
+            import opentimestamps  # noqa: F401
+            detail = "ots: proof present; verify with the opentimestamps client (`ots verify`)"
+        except ImportError:
+            detail = "ots: install 'opentimestamps' to verify the Bitcoin attestation"
+        return AnchorStatus(anchor, scheme, None, ref, detail)
     return AnchorStatus(
         anchor, scheme, None, None,
         f"{scheme}: external witness not verifiable in this environment",

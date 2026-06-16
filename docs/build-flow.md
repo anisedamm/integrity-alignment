@@ -672,6 +672,28 @@ witness (both anchored to one public timeline). Federation surfaces the conflict
 and the claimed times; a human, or that anchor, settles it - the auditor stating
 exactly how far its evidence reaches and no further.
 
+## Step 36 — The OpenTimestamps hook: wired, dormant until the net is open
+
+Every external-time claim so far bottoms out in a witness *some party controls* - a
+git commit (the host's clock), a `recorded_at` (the author's). The one witness no
+party controls is a public blockchain, and OpenTimestamps anchors a hash to Bitcoin
+time for free. `otstamp.py` wires that in: `stamp_digest` / `stamp_head` submit the
+chain head's sha256 to the public OTS calendars over their HTTP API and store the
+pending proof; `anchors.verify_anchor` recognises an `ots:` anchor; the `ots-stamp`
+CLI drives it.
+
+It is deliberately **dormant until activated in an open environment**. The build
+sandbox cannot reach the calendars (403/blocked), so - true to the cardinal rule -
+the hook reports "dormant - activate in an environment with network access" and
+returns no proof rather than fabricating one. It never crashes offline; it records
+which calendars it could not reach. Full Bitcoin-attestation verification is
+delegated to the `opentimestamps` client (`pip install opentimestamps`,
+`ots upgrade` / `ots verify`), which the `ots:` anchor names instead of guessing.
+
+This closes the loop the git anchor and federation both left open: drop the
+framework into an environment with network, run `ots-stamp`, and "this was mine
+first" - even across strangers - rests on a clock none of them owns.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

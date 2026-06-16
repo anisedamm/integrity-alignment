@@ -37,6 +37,7 @@ from .intent import gauge_input, NOISE_THRESHOLD
 from .lineage import lineage_trace
 from .query import query_records
 from .federation import federate
+from .otstamp import stamp_head
 from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
@@ -417,6 +418,16 @@ def cmd_gauge(args: argparse.Namespace) -> int:
     return 0 if g.is_signal else 1
 
 
+def cmd_ots_stamp(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    result = stamp_head(ledger, out=args.out, timeout=args.timeout)
+    print(result.summary)
+    if result.ok:
+        print(f"  proof written to {args.out}; anchor records as: ots:{args.out}")
+        print("  re-stamp later or run `ots upgrade` (opentimestamps client) for the Bitcoin attestation")
+    return 0 if result.ok else 1
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -553,6 +564,11 @@ def build_parser() -> argparse.ArgumentParser:
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
     an.set_defaults(func=cmd_anchor)
+
+    ot = sub.add_parser("ots-stamp", help="anchor the chain head to Bitcoin time via OpenTimestamps")
+    ot.add_argument("--out", default="MANIFEST.ots", help="where to write the pending proof")
+    ot.add_argument("--timeout", type=float, default=10.0)
+    ot.set_defaults(func=cmd_ots_stamp)
 
     ct = sub.add_parser("cert", help="export a portable certificate for one record")
     ct.add_argument("record", help="record id to certify")

@@ -70,6 +70,7 @@ from .intent import gauge_input, Gauge, NOISE_THRESHOLD
 from .lineage import lineage_trace, LineageTrace
 from .query import query_records
 from .federation import federate, FederationDiff, SharedItem
+from .otstamp import stamp_digest, stamp_head, write_proof, StampResult, DEFAULT_CALENDARS
 from .transcript import (
     journey,
     journey_summary,
@@ -216,4 +217,10 @@ __all__ = [
     "federate",
     "FederationDiff",
     "SharedItem",
+    # OpenTimestamps hook (Bitcoin-anchored time, activate with network)
+    "stamp_digest",
+    "stamp_head",
+    "write_proof",
+    "StampResult",
+    "DEFAULT_CALENDARS",
 ]
