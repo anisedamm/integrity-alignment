@@ -64,6 +64,7 @@ from .accrual import snapshot, history, trend, measure, AccrualPoint
 from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
 from .coherence import corpus_coherence, CorpusCoherence
 from .mediatype import detect_info_type, KNOWN_INFO_TYPES
+from .certificate import build_certificate, verify_certificate, CertVerification, CERT_FORMAT
 from .transcript import (
     journey,
     journey_summary,
@@ -189,4 +190,9 @@ __all__ = [
     "JourneyStep",
     "JourneyCheck",
     "STAGES",
+    # portable single-artifact certificates
+    "build_certificate",
+    "verify_certificate",
+    "CertVerification",
+    "CERT_FORMAT",
 ]

@@ -490,6 +490,8 @@ python -m authorship manifest --out MANIFEST.md     # publish priority (then com
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
+python -m authorship cert <record-id> --out w.json   # export portable proof for one piece
+python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify it standalone
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
 python -m authorship accrue <record-id>             # alignment as it accrues (--history for the climb)
 python -m authorship truth                           # truth as completeness of the frame (closer to 1?)

@@ -22,6 +22,7 @@ Defaults to the repo-level ledger file `authorship_ledger.jsonl`.
 from __future__ import annotations
 
 import argparse
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from .transcript import check_journey, elements, journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
+from .certificate import build_certificate, verify_certificate
 from .config import Config
 from .init import bookkeep, init_environment
 from .selfcheck import verify_self
@@ -343,6 +345,25 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0 if sig.value else 1
 
 
+def cmd_cert(args: argparse.Namespace) -> int:
+    cert = build_certificate(Ledger(args.ledger), args.record)
+    blob = json.dumps(cert, indent=2)
+    if args.out:
+        Path(args.out).write_text(blob + "\n", encoding="utf-8")
+        print(f"wrote certificate for '{args.record}' to {args.out}")
+    else:
+        print(blob)
+    return 0
+
+
+def cmd_verify_cert(args: argparse.Namespace) -> int:
+    cert = json.loads(Path(args.cert).read_text())
+    content = Path(args.content).read_bytes() if args.content else None
+    result = verify_certificate(cert, content=content, expected_public_key=args.pubkey)
+    print(result.summary)
+    return 0 if result.ok else 1
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -479,6 +500,17 @@ def build_parser() -> argparse.ArgumentParser:
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
     an.set_defaults(func=cmd_anchor)
+
+    ct = sub.add_parser("cert", help="export a portable certificate for one record")
+    ct.add_argument("record", help="record id to certify")
+    ct.add_argument("--out", help="write to this path instead of stdout")
+    ct.set_defaults(func=cmd_cert)
+
+    vc = sub.add_parser("verify-cert", help="verify a certificate on its own")
+    vc.add_argument("cert", help="path to the certificate JSON")
+    vc.add_argument("--content", help="the artifact's file, to check it matches the cert hash")
+    vc.add_argument("--pubkey", help="pin the signature to this public key (hex)")
+    vc.set_defaults(func=cmd_verify_cert)
 
     st = sub.add_parser("status", help="one screen: signal + chain + standing + disputes + coherence + truth")
     st.add_argument("--repo", default=".")

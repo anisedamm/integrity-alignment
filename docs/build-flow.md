@@ -551,6 +551,25 @@ off-pipeline). So the one-screen view covers the whole system - soundness,
 standing, disputes, coherence, truth, and now the lifecycles of the inputs moving
 through it - each shown, none enforced.
 
+## Step 29 — Portable certificates: evidence for one piece, on its own
+
+Everything so far proves things *with the ledger in hand*. But evidence often
+travels alone - you want to hand someone proof of one artifact without the whole
+record. `cert` exports a single record as a self-contained certificate; anyone with
+just that file (and, optionally, the content) can `verify-cert` it without the
+ledger:
+
+- **internal integrity** - the recorded `entry_hash` still matches the record's
+  contents (a tampered field is caught);
+- **identity** - if signed, the signature verifies under the stated public key,
+  and you can pin it to a key you trust to defeat a forger re-signing under their own;
+- **the content** - supply the bytes and they must hash to the certificate's hash.
+
+An unsigned certificate proves integrity only; the signature proves identity -
+the same line the whole system draws. This is the final shape of "a backing anyone
+can use as evidence": the proof for a piece is portable, checkable by a stranger,
+and reveals tampering or a wrong key on its own.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced
