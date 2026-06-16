@@ -471,6 +471,32 @@ pieces return to the picture. The auditor records the disagreement and withholds
 "definitively held" from a contested claim; it does not decide who is right - that
 is the human's call, exactly as neutrality requires.
 
+## Step 25 — One screen: the whole standing at a glance
+
+The system grew many honest measures - signal, self-check, chain, retraction
+standing, disputes, corpus coherence, frame truth. Each answers one question; read
+apart, the whole picture is easy to lose. `status` composes them into a single
+screen and one exit code (driven by `signal`), so a person - or a CI step - can see
+at once whether the backing is sound, what it holds, what is contested, and how
+much hangs together:
+
+```
+== authorship status ==
+  signal:     ... = 1  ->  trustworthy backing for truth
+  selfcheck:  OK
+  chain:      OK  (0/4 signed)
+  standing:   all records active - no retractions on file
+  coherence:  0.75 (3/4 in one web; 2 component(s)); islands ['information-readme']
+  truth:      picture 4, coherence 1.00, connected 1.00
+  records:    4
+```
+
+It composes only already-tested functions and gates on nothing new - a reader, not
+a ruler. The manifest's standing line now also names any disputed (forked) pieces,
+so the published evidence record shows active contradictions, not just retractions.
+A dashboard is the right last touch: the system has many true things to say about
+itself, and this is where it says them together.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

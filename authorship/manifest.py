@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from .alignment import alignment_of
 from .coherence import corpus_coherence
 from .ledger import GENESIS_HASH, Ledger, NON_WORK_KINDS
-from .revocation import resweep
+from .revocation import disputed_ids, resweep
 
 
 def _short(h: str, n: int = 12) -> str:
@@ -42,6 +42,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
     head = ledger.head_hash
     keys = sorted({r.public_key for r in ledger.records if r.public_key})
     sweep = resweep(ledger)
+    disputed = sorted(disputed_ids(ledger))
     coh = corpus_coherence(ledger)
 
     lines = [
@@ -57,7 +58,8 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         f"- chain status: **{'intact' if v.ok else 'BROKEN: ' + v.reason}**",
         f"- signatures: **{v.signed}/{len(ledger.records)}** "
         + ("valid" if v.signatures_ok else "**INVALID**"),
-        f"- standing: **{'all active' if sweep.clean else sweep.summary}**",
+        f"- standing: **{'all active' if (sweep.clean and not disputed) else sweep.summary}**"
+        + (f"; disputed (forked): {disputed}" if disputed else ""),
         f"- corpus coherence: **{coh.coherence:.2f}** "
         f"({coh.largest_web}/{coh.pieces} in one web; {coh.components} component(s))"
         + (f"; islands: {coh.isolated}" if coh.isolated else ""),

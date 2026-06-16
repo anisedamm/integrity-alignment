@@ -270,6 +270,34 @@ def cmd_truth(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    sig = compute_signal(ledger, repo=args.repo)
+    chain = ledger.verify()
+    sweep = resweep(ledger)
+    disputed = sorted(disputed_ids(ledger))
+    coh = corpus_coherence(ledger)
+    sc = verify_self()
+
+    print("== authorship status ==")
+    print(f"  signal:     {sig.verdict}")
+    print(f"  selfcheck:  {'OK' if sc.ok else sc.summary}")
+    print(f"  chain:      {'OK' if chain.ok else 'BROKEN - ' + chain.reason}"
+          f"  ({chain.signed}/{chain.n_records} signed)")
+    print(f"  standing:   {sweep.summary}")
+    if disputed:
+        print(f"  disputed:   {disputed}")
+    print(f"  coherence:  {coh.coherence:.2f} "
+          f"({coh.largest_web}/{coh.pieces} in one web; {coh.components} component(s))"
+          + (f"; islands {coh.isolated}" if coh.isolated else ""))
+    if Path(args.frame).exists():
+        t = assess_truth(ledger, load_frame(args.frame))
+        print(f"  truth:      picture {t.picture}, coherence {t.coherence:.2f}, "
+              f"connected {t.connectedness:.2f}")
+    print(f"  records:    {len(ledger.records)}")
+    return 0 if sig.value else 1
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -390,6 +418,11 @@ def build_parser() -> argparse.ArgumentParser:
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
     an.set_defaults(func=cmd_anchor)
+
+    st = sub.add_parser("status", help="one screen: signal + chain + standing + disputes + coherence + truth")
+    st.add_argument("--repo", default=".")
+    st.add_argument("--frame", default="truth_frame.json")
+    st.set_defaults(func=cmd_status)
 
     it = sub.add_parser("init", help="drop-in: author-stamp this environment")
     it.add_argument("--root", default=".")
