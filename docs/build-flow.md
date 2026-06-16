@@ -519,6 +519,23 @@ documented as the type it is at each step of being transcribed through the syste
 without loosening a single integrity guarantee: every stage is a normal chained,
 attributable, anchorable record.
 
+## Step 27 — Checking the journey against the pipeline
+
+A journey has an expected shape - `entry -> input -> read -> output -> code` -
+so the system should be able to say whether a given element followed it.
+`check_journey` compares the actual stage sequence to the pipeline and reports
+three things: **out-of-order** steps (a stage that went backwards), **skipped**
+stages (expected stages passed over between the first and last reached), and
+**off-pipeline** stages (labels not in the pipeline at all).
+
+It is descriptive, never a gate - the cardinal rule again. A skipped or
+off-pipeline stage may be entirely legitimate (not every input is read before it
+becomes code); the check reports the shape so a human can judge it, and `journey`
+prints the finding only when there is something to note. This closes the
+transcription feature: an element's path is not just recorded, it can be read
+against the pipeline it was meant to follow - without the system ever forcing that
+path.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

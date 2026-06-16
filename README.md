@@ -295,6 +295,16 @@ python -m authorship journey banner
 # banner: entry(image) -> read(text) -> code(code)
 ```
 
+`journey` also checks the path against the expected pipeline and notes any
+**skipped**, **out-of-order**, or **off-pipeline** stages — descriptively, never
+as a gate (a skipped stage may be perfectly legitimate):
+
+```
+$ python -m authorship journey doc
+doc: entry(text) -> code(text)
+  pipeline check: doc [entry -> code]: skipped: ['input', 'read', 'output']
+```
+
 ### Open & drop-in: stamp any environment in one command
 
 The framework is meant to be an **open backing anyone can use** — not tied to one

@@ -32,7 +32,7 @@ from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
 from .mediatype import detect_info_type
-from .transcript import journey_summary
+from .transcript import check_journey, journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
@@ -146,7 +146,11 @@ def cmd_transcribe(args: argparse.Namespace) -> int:
 
 
 def cmd_journey(args: argparse.Namespace) -> int:
-    print(journey_summary(Ledger(args.ledger), args.element))
+    ledger = Ledger(args.ledger)
+    print(journey_summary(ledger, args.element))
+    check = check_journey(ledger, args.element)
+    if check.stages and (not check.ok or check.unknown):
+        print("  pipeline check: " + check.summary)
     return 0
 
 

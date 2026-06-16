@@ -5,6 +5,7 @@ from __future__ import annotations
 from authorship import (
     Imprinter,
     Ledger,
+    check_journey,
     detect_info_type,
     fingerprint_bytes,
     journey,
@@ -81,3 +82,38 @@ def test_journeys_do_not_cross_elements(tmp_path):
     imp.transcribe(element="b", stage="entry", author="x", text="two")
     assert len(journey(imp.ledger, "a")) == 1
     assert len(journey(imp.ledger, "b")) == 1
+
+
+# --- pipeline check --------------------------------------------------------
+
+def test_clean_pipeline_passes_the_check(tmp_path):
+    imp = _imp(tmp_path)
+    for stage in ("entry", "input", "read", "output", "code"):
+        imp.transcribe(element="e", stage=stage, author="x", text=stage)
+    c = check_journey(imp.ledger, "e")
+    assert c.ok and c.in_order and not c.skipped and not c.unknown
+
+
+def test_skipped_stages_are_flagged(tmp_path):
+    imp = _imp(tmp_path)
+    imp.transcribe(element="e", stage="entry", author="x", text="raw")
+    imp.transcribe(element="e", stage="code", author="x", text="done")  # skips input/read/output
+    c = check_journey(imp.ledger, "e")
+    assert c.skipped == ["input", "read", "output"]
+    assert not c.ok and c.in_order        # in order, but incomplete
+
+
+def test_backwards_steps_are_flagged(tmp_path):
+    imp = _imp(tmp_path)
+    imp.transcribe(element="e", stage="read", author="x", text="r")
+    imp.transcribe(element="e", stage="entry", author="x", text="e")   # went backwards
+    c = check_journey(imp.ledger, "e")
+    assert not c.in_order and "entry" in c.out_of_order
+
+
+def test_off_pipeline_stages_are_reported(tmp_path):
+    imp = _imp(tmp_path)
+    imp.transcribe(element="e", stage="entry", author="x", text="raw")
+    imp.transcribe(element="e", stage="review", author="x", text="checked")  # not in pipeline
+    c = check_journey(imp.ledger, "e")
+    assert c.unknown == ["review"]
