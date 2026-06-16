@@ -102,8 +102,13 @@ class Imprinter:
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
+        signer=None,
     ) -> ImprintReceipt:
-        """Record `text` into the chain and return a receipt with its novelty."""
+        """Record `text` into the chain and return a receipt with its novelty.
+
+        Pass `signer` (a `signing.Signer`) to sign the entry, making it provably
+        yours rather than merely present.
+        """
         novelty = assess_novelty(text, self.ledger)
         warnings = integrity_warnings(
             source, source_actor=source_actor, parents=parents
@@ -120,6 +125,7 @@ class Imprinter:
             created_claimed=created_claimed,
             external_anchor=external_anchor,
             recorded_at=recorded_at,
+            signer=signer,
         )
         return ImprintReceipt(record=record, novelty=novelty, warnings=warnings)
 

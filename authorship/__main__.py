@@ -30,8 +30,10 @@ from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
+from .signing import Signer
 
 DEFAULT_LEDGER = "authorship_ledger.jsonl"
+DEFAULT_KEY = ".authorship_key"   # gitignored; holds your private identity key
 
 
 def _read(path: str) -> str:
@@ -40,6 +42,27 @@ def _read(path: str) -> str:
 
 def _parents(value: str | None) -> list[str]:
     return [p.strip() for p in value.split(",") if p.strip()] if value else []
+
+
+def cmd_keygen(args: argparse.Namespace) -> int:
+    path = Path(args.out)
+    if path.exists() and not args.force:
+        print(f"refusing to overwrite existing key at {path} (use --force)")
+        return 1
+    signer = Signer.generate()
+    signer.save(path)
+    print(f"wrote private identity key to {path} (KEEP SECRET - never commit it)")
+    print(f"public key: {signer.public_key_hex}")
+    print("publish the public key (it is in the manifest) so others can verify you.")
+    return 0
+
+
+def _signer(args: argparse.Namespace) -> Signer | None:
+    if getattr(args, "key", None):
+        return Signer.load(args.key)
+    if getattr(args, "sign", False):
+        return Signer.load(DEFAULT_KEY)
+    return None
 
 
 def cmd_imprint(args: argparse.Namespace) -> int:
@@ -56,8 +79,11 @@ def cmd_imprint(args: argparse.Namespace) -> int:
         parents=_parents(args.parents),
         created_claimed=args.created,
         external_anchor=args.anchor,
+        signer=_signer(args),
     )
     print(receipt.summary)
+    if receipt.record.author_signature:
+        print(f"  signed by     {receipt.record.public_key}")
     return 0
 
 
@@ -93,10 +119,18 @@ def cmd_recognise(args: argparse.Namespace) -> int:
 
 def cmd_verify(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
-    v = ledger.verify()
+    expected = None
+    if args.key:
+        expected = Signer.load(args.key).public_key_hex
+    elif args.pubkey:
+        expected = args.pubkey
+    v = ledger.verify(expected_public_key=expected)
     stamp = datetime.now(timezone.utc).isoformat()
+    sig_note = f"{v.signed}/{v.n_records} signed"
+    if expected:
+        sig_note += " (pinned to your public key)"
     if v.ok:
-        print(f"ledger OK: {v.n_records} record(s), chain intact (checked {stamp})")
+        print(f"ledger OK: {v.n_records} record(s), chain intact, {sig_note} (checked {stamp})")
         return 0
     print(f"ledger BROKEN at record {v.broken_at}: {v.reason}")
     return 1
@@ -118,7 +152,14 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--parents", help="comma-separated ids this reflects (lineage)")
     im.add_argument("--created", help="author-claimed creation date (unverified)")
     im.add_argument("--anchor", help="external timestamp anchor (git SHA / TSA / URL)")
+    im.add_argument("--sign", action="store_true", help=f"sign with the key at {DEFAULT_KEY}")
+    im.add_argument("--key", help="sign with the private key at this path")
     im.set_defaults(func=cmd_imprint)
+
+    kg = sub.add_parser("keygen", help="create a private identity key for signing")
+    kg.add_argument("--out", default=DEFAULT_KEY)
+    kg.add_argument("--force", action="store_true", help="overwrite an existing key")
+    kg.set_defaults(func=cmd_keygen)
 
     rc = sub.add_parser("recognise", help="similarity-only attribution to an author")
     rc.add_argument("file")
@@ -134,7 +175,9 @@ def build_parser() -> argparse.ArgumentParser:
     mf.add_argument("--out", help="write to this path instead of stdout")
     mf.set_defaults(func=cmd_manifest)
 
-    vf = sub.add_parser("verify", help="check the ledger chain is untampered")
+    vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
+    vf.add_argument("--key", help="pin signatures to the identity in this key file")
+    vf.add_argument("--pubkey", help="pin signatures to this public key (hex)")
     vf.set_defaults(func=cmd_verify)
     return p
 

@@ -40,6 +40,7 @@ from .novelty import (
 )
 from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
 from .manifest import build_manifest, write_manifest
+from .signing import Signer, verify_signature, SIG_ALG
 
 __all__ = [
     # fingerprinting
@@ -76,4 +77,8 @@ __all__ = [
     # publication
     "build_manifest",
     "write_manifest",
+    # signing (identity: prove it is yours)
+    "Signer",
+    "verify_signature",
+    "SIG_ALG",
 ]

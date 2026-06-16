@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# Private signing identity - your authorship key. NEVER commit this.
+.authorship_key
+*.authorship_key
+*.ed25519.key

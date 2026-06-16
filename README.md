@@ -117,6 +117,28 @@ origination. `source` is an **attestation**, not a forensic finding: what the
 framework guarantees is that the attestation, once made, is timestamped and
 immutable.
 
+### Proving a record is *yours* (Ed25519 signatures)
+
+The chain proves a record exists and is untampered; a **signature** proves *who*
+wrote it. Each entry can be signed by your private key and verified by anyone
+against your **published public key** — so "this is mine" is provable to third
+parties, not just asserted.
+
+```bash
+python -m authorship keygen                       # one-time: make your identity key
+python -m authorship imprint paper.md --author "anise.damm" --title "..." --sign
+python -m authorship verify --key .authorship_key # checks the chain AND the signatures
+```
+
+The signature signs the `entry_hash` (which already binds all content, provenance
+and chain position); your `public_key` is folded into the chained hash, so
+identity travels with the record. A forger can re-sign a tampered chain under
+*their own* key — so verify against the key you **published**
+(`verify(expected_public_key=...)`), which rejects anything "signed by an
+unexpected key". The Ed25519 primitive is the vendored RFC 8032 reference
+(`authorship/_ed25519.py`), so signing needs **no dependency**. Your private key
+is your identity: it is `.gitignore`d and must never be committed.
+
 ### Protect by publishing, not by hiding
 
 Priority is established by **defensive publication** — the open counterpart to a

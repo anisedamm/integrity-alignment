@@ -101,6 +101,35 @@ chained entry. `attribute(text)` reads the record and answers all four questions
 at once. Writing and reading are separate so you can interrogate a stranger's
 text without recording it, and record your own without first interrogating it.
 
+## Step 7 — Identity: proving a record is *yours*, not merely present
+
+The chain proved a record exists and is untampered; it did not say *who* wrote
+it. Ed25519 signatures close that gap: each entry is signed by your private key
+and checked against your **published public key**, so "this is mine" becomes
+provable to a third party.
+
+Decisions that mattered:
+
+- **No dependency.** The environment's `cryptography` was broken and `hashlib`
+  was all we had — so the Ed25519 primitive is the vendored RFC 8032 reference
+  (`_ed25519.py`), keeping the package pure-stdlib. Validated against the RFC's
+  own Test 1 vector plus round-trip / tamper / wrong-key tests.
+- **What the signature signs.** It signs the `entry_hash` (which already binds
+  all content, provenance and chain position). The `public_key` is folded *into*
+  the hashed payload, so identity is chained; the `author_signature` is excluded
+  from that payload, because it cannot be an input to the hash it signs.
+- **Pin the identity.** A forger can re-sign a tampered chain under *their own*
+  key. The defence is to verify against the public key you **published** (in the
+  manifest / external anchor), not whatever key the file now carries -
+  `verify(expected_public_key=...)` rejects a record "signed by an unexpected
+  key". This is the same anti-Goodhart move: trust the proxy (a valid signature)
+  only as far as it is pinned to the target (your known identity).
+- **Key custody is the security model.** The private key is your identity; it is
+  `.gitignore`d and never committed. The seed in this repo is left **unsigned on
+  purpose** — the key must be generated and held by *you*, not by an ephemeral
+  build. One-time setup: `python -m authorship keygen`, then imprint with
+  `--sign`.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

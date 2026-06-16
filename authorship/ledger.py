@@ -56,16 +56,25 @@ class AuthorshipRecord:
     source: str = SOURCE_AUTHOR  # how it was produced: author vs mirror vs ...
     source_actor: str | None = None  # the producing agent (e.g. a model name)
     parents: list[str] = field(default_factory=list)  # lineage: ids it reflects
-    schema_version: int = 2
+    schema_version: int = 3
     created_claimed: str | None = None   # author-stated creation date (unverified)
     external_anchor: str | None = None   # git SHA / TSA token / URL, if any
+    public_key: str | None = None  # signer identity (hex); bound by the hash
+    sig_alg: str | None = None     # signature algorithm, e.g. "ed25519"
     prev_hash: str = GENESIS_HASH
     entry_hash: str = ""
+    author_signature: str = ""  # signs entry_hash; excluded from the hash payload
 
     def payload(self) -> dict:
-        """The hashed content of the record - everything except entry_hash."""
+        """The hashed content of the record.
+
+        Excludes `entry_hash` (it *is* the hash) and `author_signature` (it
+        *signs* the hash, so it cannot be an input to it). `public_key` stays in
+        the payload, so the signer's identity is bound into the chain.
+        """
         d = asdict(self)
         d.pop("entry_hash")
+        d.pop("author_signature")
         return d
 
     def compute_hash(self) -> str:
@@ -79,6 +88,8 @@ class ChainVerification:
     n_records: int
     broken_at: int | None = None   # index of the first bad record, if any
     reason: str = ""
+    signed: int = 0                # how many records carry a signature
+    signatures_ok: bool = True     # all present signatures verified
 
 
 @dataclass
@@ -120,8 +131,13 @@ class Ledger:
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
+        signer=None,
     ) -> AuthorshipRecord:
         """Fingerprint `text` and append a new authorship record to the chain.
+
+        If `signer` (a `signing.Signer`) is given, the record is signed: its
+        public key is bound into the hash and its `author_signature` signs the
+        resulting `entry_hash`, so the entry is provably the signer's.
 
         `recorded_at` is injectable only so tests can be deterministic; in
         normal use it defaults to now() in UTC.
@@ -142,9 +158,13 @@ class Ledger:
             parents=list(parents) if parents else [],
             created_claimed=created_claimed,
             external_anchor=external_anchor,
+            public_key=signer.public_key_hex if signer else None,
+            sig_alg="ed25519" if signer else None,
             prev_hash=self.head_hash,
         )
         record.entry_hash = record.compute_hash()
+        if signer is not None:
+            record.author_signature = signer.sign(record.entry_hash)
         self.records.append(record)
         self._append_to_file(record)
         return record
@@ -154,9 +174,17 @@ class Ledger:
         with self.path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(asdict(record), separators=(",", ":")) + "\n")
 
-    def verify(self) -> ChainVerification:
-        """Recompute the chain and report the first broken link, if any."""
+    def verify(self, expected_public_key: str | None = None) -> ChainVerification:
+        """Recompute the chain, and check any signatures it carries.
+
+        Pass `expected_public_key` to pin identity: a forger who re-signs a
+        tampered chain under their *own* key is then rejected, because the key
+        no longer matches the one you published.
+        """
+        from .signing import verify_signature
+
         prev = GENESIS_HASH
+        signed = 0
         for i, rec in enumerate(self.records):
             if rec.prev_hash != prev:
                 return ChainVerification(
@@ -168,5 +196,19 @@ class Ledger:
                     ok=False, n_records=len(self.records), broken_at=i,
                     reason=f"record {i} ({rec.id}): contents altered after recording",
                 )
+            if rec.author_signature:
+                signed += 1
+                if expected_public_key and rec.public_key != expected_public_key:
+                    return ChainVerification(
+                        ok=False, n_records=len(self.records), broken_at=i,
+                        reason=f"record {i} ({rec.id}): signed by an unexpected key",
+                        signed=signed, signatures_ok=False,
+                    )
+                if not verify_signature(rec.public_key, rec.author_signature, rec.entry_hash):
+                    return ChainVerification(
+                        ok=False, n_records=len(self.records), broken_at=i,
+                        reason=f"record {i} ({rec.id}): signature does not verify",
+                        signed=signed, signatures_ok=False,
+                    )
             prev = rec.entry_hash
-        return ChainVerification(ok=True, n_records=len(self.records))
+        return ChainVerification(ok=True, n_records=len(self.records), signed=signed)

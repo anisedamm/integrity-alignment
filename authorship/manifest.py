@@ -37,6 +37,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
     stamp = generated_at or datetime.now(timezone.utc).isoformat()
     v = ledger.verify()
     head = ledger.head_hash
+    keys = sorted({r.public_key for r in ledger.records if r.public_key})
 
     lines = [
         "# Authorship manifest — defensive publication",
@@ -49,19 +50,32 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         f"- records: **{len(ledger.records)}**",
         f"- chain head hash: `{head}`",
         f"- chain status: **{'intact' if v.ok else 'BROKEN: ' + v.reason}**",
+        f"- signatures: **{v.signed}/{len(ledger.records)}** "
+        + ("valid" if v.signatures_ok else "**INVALID**"),
+    ]
+    if keys:
+        lines.append("- signing public key(s) — verify against these:")
+        lines += [f"  - `{k}`" for k in keys]
+    else:
+        lines.append(
+            "- signing: none yet. Run `python -m authorship keygen` then re-imprint "
+            "with `--sign` to make records provably yours."
+        )
+    lines += [
         "",
         "Anchor the chain head hash above to a witness you do not control (commit",
         "this file to git, or stamp the hash with OpenTimestamps / an RFC-3161",
         "TSA) to turn 'recorded' into real-world provable 'recorded by this date'.",
         "",
-        "| # | id | title | owner | source | kind | recorded_at | content_hash | anchor |",
-        "|---|----|-------|-------|--------|------|-------------|--------------|--------|",
+        "| # | id | title | owner | source | kind | recorded_at | content_hash | signed | anchor |",
+        "|---|----|-------|-------|--------|------|-------------|--------------|--------|--------|",
     ]
     for i, r in enumerate(ledger.records):
         anchor = r.external_anchor or "—"
+        signed = "✓" if r.author_signature else "—"
         lines.append(
             f"| {i} | `{r.id}` | {r.title} | {r.author} | {r.source} | {r.kind} "
-            f"| {r.recorded_at} | `{_short(r.content_hash)}` | `{anchor}` |"
+            f"| {r.recorded_at} | `{_short(r.content_hash)}` | {signed} | `{anchor}` |"
         )
 
     lines += [

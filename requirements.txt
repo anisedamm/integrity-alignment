@@ -6,8 +6,10 @@ pyyaml>=6.0
 # Test
 pytest>=7.0
 
-# The authorship/ framework (recognition + timestamped ledger) is pure standard
-# library and needs nothing here.
+# The authorship/ framework (recognition + timestamped ledger + Ed25519 signing)
+# is pure standard library and needs nothing here. The signature primitive is
+# the vendored RFC 8032 reference (authorship/_ed25519.py), so identity proof
+# works with no dependency.
 
 # Production swap-ins (optional; the contracts are unchanged):
 #   L1 Integrity   -> pandera, great-expectations

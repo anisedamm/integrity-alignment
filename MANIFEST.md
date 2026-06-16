@@ -4,21 +4,23 @@ This document is a tamper-evident, timestamped record of original
 authorship. It is published openly: the goal is to establish priority
 *and* keep the information available to science, not to hide it.
 
-- generated_at: `2026-06-16T14:04:01.530141+00:00`
+- generated_at: `2026-06-16T14:20:00.333639+00:00`
 - records: **4**
-- chain head hash: `f9d8c925df2e546b68cd6f6b9d21a0294a4656bde27a2983b956963cba1205b3`
+- chain head hash: `ca9b9748d06a6da38cea3b6281bd48f3a1037c93ceab94a133d9c2713a047676`
 - chain status: **intact**
+- signatures: **0/4** valid
+- signing: none yet. Run `python -m authorship keygen` then re-imprint with `--sign` to make records provably yours.
 
 Anchor the chain head hash above to a witness you do not control (commit
 this file to git, or stamp the hash with OpenTimestamps / an RFC-3161
 TSA) to turn 'recorded' into real-world provable 'recorded by this date'.
 
-| # | id | title | owner | source | kind | recorded_at | content_hash | anchor |
-|---|----|-------|-------|--------|------|-------------|--------------|--------|
-| 0 | `information-framework` | Three-layer integrity & alignment framework | anise.damm | author | framework | 2026-06-16T14:03:54.299606+00:00 | `a777548f0bab...` | `git:9b64383a771405daec04a008550e062d15391a49` |
-| 1 | `information-readme` | Information: framework overview | anise.damm | author | document | 2026-06-16T14:03:54.403637+00:00 | `7339f48885b4...` | `git:9b64383a771405daec04a008550e062d15391a49` |
-| 2 | `authorship-flow` | Authorship flow | anise.damm | collaboration | reasoning | 2026-06-16T14:03:54.511533+00:00 | `463c407aef8e...` | `git:9b64383a771405daec04a008550e062d15391a49` |
-| 3 | `build-flow` | Build flow | anise.damm | collaboration | reasoning | 2026-06-16T14:03:54.619872+00:00 | `f81c3574fd15...` | `git:9b64383a771405daec04a008550e062d15391a49` |
+| # | id | title | owner | source | kind | recorded_at | content_hash | signed | anchor |
+|---|----|-------|-------|--------|------|-------------|--------------|--------|--------|
+| 0 | `information-framework` | Three-layer integrity & alignment framework | anise.damm | author | framework | 2026-06-16T14:19:59.925056+00:00 | `a777548f0bab...` | — | `git:016123cc263ee1dd686f449947036e890eab75bf` |
+| 1 | `information-readme` | Information: framework overview | anise.damm | author | document | 2026-06-16T14:20:00.056989+00:00 | `c18db1536e38...` | — | `git:016123cc263ee1dd686f449947036e890eab75bf` |
+| 2 | `authorship-flow` | Authorship flow | anise.damm | collaboration | reasoning | 2026-06-16T14:20:00.153610+00:00 | `463c407aef8e...` | — | `git:016123cc263ee1dd686f449947036e890eab75bf` |
+| 3 | `build-flow` | Build flow | anise.damm | collaboration | reasoning | 2026-06-16T14:20:00.277207+00:00 | `b71757bfa95b...` | — | `git:016123cc263ee1dd686f449947036e890eab75bf` |
 
 ## How to verify
 
