@@ -168,6 +168,22 @@ so building on a work cannot launder away the rights attached to it. This is the
 IP half of the original ask, sitting on the same lineage the derivation step
 already records.
 
+## Step 10 — Revocation & resweep: integrity over time
+
+The record had no way to say "this is no longer trustworthy". Because the ledger
+is append-only, a **retraction** is not an edit - it is a new chained record
+pointing at its target (`kind="retraction"`), so a withdrawal is as
+tamper-evident and attributable as the original imprint: you can prove who
+retracted what, and when.
+
+`resweep` then re-judges the whole ledger against the retractions on file - the
+authorship analogue of the pipeline's re-gating sweep (the same record, re-judged
+against current state, not re-ingested). A directly-retracted record is
+**retracted**; anything transitively derived from it is **tainted**, because a
+derivative cannot be cleaner than an ancestor that was withdrawn. `attribute` now
+closes with "Still trustworthy?" so a lookup surfaces a retraction immediately,
+and the taint rides the same `parents` lineage that licensing and derivation use.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

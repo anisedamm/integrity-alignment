@@ -27,6 +27,7 @@ from .novelty import NoveltyAssessment, assess_novelty
 from .licenses import at_least_as_restrictive, compose_license, normalize_license
 from .provenance import SOURCE_AUTHOR, SOURCE_COLLABORATION, integrity_warnings
 from .recognise import RecognitionResult, Recogniser
+from .revocation import RETRACTION_KIND, resweep
 
 
 @dataclass
@@ -59,6 +60,7 @@ class ProvenanceAnswer:
     source_actor: str | None
     owner: str | None             # who holds priority, if recognised
     lineage: list[str] = field(default_factory=list)
+    status: str = "active"        # active / retracted / tainted (resweep)
 
     @property
     def report(self) -> str:
@@ -78,6 +80,7 @@ class ProvenanceAnswer:
             ),
             "Is it new?              " + self.novelty.summary,
             "Mine first?             " + self.recognition.verdict,
+            "Still trustworthy?      " + self.status.upper(),
         ]
         return "\n".join(lines)
 
@@ -197,6 +200,7 @@ class Imprinter:
 
         source = source_actor = owner = None
         lineage: list[str] = []
+        status = "active"
         if recognition.best is not None and recognition.tier in ("VERBATIM", "RECOGNISED"):
             matched = next(
                 (r for r in self.ledger.records if r.id == recognition.best.record_id),
@@ -207,6 +211,7 @@ class Imprinter:
                 source_actor = matched.source_actor
                 owner = matched.author
                 lineage = matched.parents
+                status = resweep(self.ledger).status(matched.id)
 
         return ProvenanceAnswer(
             recognition=recognition,
@@ -215,4 +220,34 @@ class Imprinter:
             source_actor=source_actor,
             owner=owner,
             lineage=lineage,
+            status=status,
+        )
+
+    def retract(
+        self,
+        *,
+        target_id: str,
+        author: str,
+        reason: str,
+        signer=None,
+        recorded_at: str | None = None,
+    ) -> ImprintReceipt:
+        """Append a retraction against `target_id` (which must already exist).
+
+        The retraction is itself a chained, attributable record - so a withdrawal
+        is as tamper-evident and accountable as the original imprint. Run
+        `revocation.resweep` afterwards to see what the retraction taints.
+        """
+        if target_id not in {r.id for r in self.ledger.records}:
+            raise ValueError(f"cannot retract unknown record: {target_id}")
+        return self.imprint(
+            text=reason,
+            author=author,
+            title=f"Retraction of {target_id}",
+            artifact_id=f"retraction:{target_id}",
+            kind=RETRACTION_KIND,
+            source=SOURCE_AUTHOR,
+            parents=[target_id],
+            signer=signer,
+            recorded_at=recorded_at,
         )

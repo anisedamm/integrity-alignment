@@ -40,6 +40,7 @@ from .novelty import (
 )
 from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
 from .manifest import build_manifest, write_manifest
+from .revocation import resweep, retracted_ids, ResweepReport, RETRACTION_KIND
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
     compose_license,
@@ -81,6 +82,11 @@ __all__ = [
     "Imprinter",
     "ImprintReceipt",
     "ProvenanceAnswer",
+    # revocation (integrity over time)
+    "resweep",
+    "retracted_ids",
+    "ResweepReport",
+    "RETRACTION_KIND",
     # publication
     "build_manifest",
     "write_manifest",

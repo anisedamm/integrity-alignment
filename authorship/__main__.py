@@ -30,6 +30,7 @@ from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
+from .revocation import resweep
 from .signing import Signer
 
 DEFAULT_LEDGER = "authorship_ledger.jsonl"
@@ -140,6 +141,23 @@ def cmd_recognise(args: argparse.Namespace) -> int:
     return 0 if result.tier in ("VERBATIM", "RECOGNISED") else 1
 
 
+def cmd_retract(args: argparse.Namespace) -> int:
+    imprinter = Imprinter(Ledger(args.ledger))
+    receipt = imprinter.retract(
+        target_id=args.target, author=args.author, reason=args.reason,
+        signer=_signer(args),
+    )
+    print(receipt.summary)
+    print(resweep(imprinter.ledger).summary)
+    return 0
+
+
+def cmd_resweep(args: argparse.Namespace) -> int:
+    report = resweep(Ledger(args.ledger))
+    print(report.summary)
+    return 0 if report.clean else 1
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     expected = None
@@ -211,6 +229,17 @@ def build_parser() -> argparse.ArgumentParser:
     mf = sub.add_parser("manifest", help="render a publishable priority manifest")
     mf.add_argument("--out", help="write to this path instead of stdout")
     mf.set_defaults(func=cmd_manifest)
+
+    rt = sub.add_parser("retract", help="append a retraction against a record")
+    rt.add_argument("target", help="id of the record to retract")
+    rt.add_argument("--author", required=True)
+    rt.add_argument("--reason", required=True)
+    rt.add_argument("--sign", action="store_true")
+    rt.add_argument("--key")
+    rt.set_defaults(func=cmd_retract)
+
+    rs = sub.add_parser("resweep", help="show retracted + lineage-tainted records")
+    rs.set_defaults(func=cmd_resweep)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")
