@@ -146,6 +146,22 @@ def test_two_person_rule_flags_a_solo_signed_sensitive_entry(tmp_path):
 def test_registry_matches_l1_code_contract():
     assert registry_l1_mismatches(REGISTRY) == []
 
+def test_list_valued_proxy_missing_threshold_does_not_crash(tmp_path):
+    # Regression: list(None) used to raise when score_in_range lacked a threshold.
+    reg = tmp_path / "r.yaml"
+    reg.write_text("proxies:\n  - id: score_in_range\n    stands_for: x\n")
+    out = registry_l1_mismatches(reg)
+    assert any("score_in_range" in m for m in out)   # reported, not crashed
+
+
+def test_audit_config_null_value_falls_back_to_default(tmp_path):
+    # Regression: float(None) used to crash on an explicit null in the registry.
+    reg = tmp_path / "r.yaml"
+    reg.write_text("audit_config:\n  min_correlation: null\n  min_history: 30\n")
+    cfg = AuditConfig.from_registry(reg)
+    assert cfg.min_correlation == 0.3 and cfg.min_history == 30
+
+
 def test_registry_l1_drift_is_detected(tmp_path):
     reg = tmp_path / "r.yaml"
     reg.write_text(

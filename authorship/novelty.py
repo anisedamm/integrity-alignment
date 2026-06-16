@@ -24,7 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .fingerprint import fingerprint, jaccard
-from .ledger import Ledger
+from .ledger import Ledger, RETRACTION_KIND
 from .recognise import RECOGNITION_THRESHOLD
 
 # Above this similarity the candidate carries essentially no new information
@@ -79,6 +79,8 @@ def assess_novelty(
     best = None  # (id, title, exact)
 
     for rec in ledger.records:
+        if rec.kind == RETRACTION_KIND:
+            continue  # retractions are not works; they don't count toward novelty
         exact = (
             fp.content_hash == rec.content_hash
             or fp.normalized_hash == rec.normalized_hash

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from authorship import Imprinter, Ledger, resweep
+from authorship import Imprinter, Ledger, assess_novelty, build_manifest, resweep
 
 TEXT = "an original framework idea by the author about proxies and integrity"
 
@@ -70,3 +70,31 @@ def test_attribute_reports_retracted_status(tmp_path):
     ans = imp.attribute(TEXT)                            # matches the parent verbatim
     assert ans.status == "retracted"
     assert "RETRACTED" in ans.report
+
+
+def test_retraction_records_do_not_pollute_recognition(tmp_path):
+    # A retraction's reason text must not be treated as an authored work.
+    imp = _imp(tmp_path)
+    reason = "this exact phrase appears as both work and retraction reason here"
+    imp.imprint(text=reason, author="a", title="W", artifact_id="w")
+    imp.retract(target_id="w", author="a", reason=reason)
+    ids = [c.record_id for c in imp.recogniser.recognise(reason).candidates]
+    assert ids == ["w"]                                  # the retraction is excluded
+
+
+def test_retraction_records_excluded_from_novelty(tmp_path):
+    imp = _imp(tmp_path)
+    reason = "novel phrase one two three four five six seven eight nine ten"
+    imp.imprint(text="something else entirely unrelated to the reason", author="a",
+                title="W", artifact_id="w")
+    imp.retract(target_id="w", author="a", reason=reason)
+    # The reason text is novel because the only record carrying it is a retraction.
+    assert assess_novelty(reason, imp.ledger).verdict == "NOVEL"
+
+
+def test_manifest_shows_standing(tmp_path):
+    imp = _imp(tmp_path)
+    _chain(imp)
+    imp.retract(target_id="parent", author="anise.damm", reason="withdrawn")
+    m = build_manifest(imp.ledger, generated_at="t")
+    assert "retracted" in m and "tainted" in m

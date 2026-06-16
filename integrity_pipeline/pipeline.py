@@ -27,30 +27,36 @@ class PipelineReport:
     observation: Observation | None = None
     alignment: AuditResult | None = None
     reviews_overdue: list = field(default_factory=list)
+    reviews_checked: bool = False
 
     @property
     def headline(self) -> str:
-        """The metric that matters: not '% green' but proxy-target health,
-        audit coverage, and whether the gating lines are still reviewed."""
+        """The metric that matters: not '% green' but proxy-target health, audit
+        coverage, and review health - stated honestly, so a check that was never
+        run is reported as 'not checked', never implied clean (no false green)."""
         if not self.integrity.passed:
             return f"BLOCKED at L1: {self.integrity.failures}"
 
-        concerns: list[str] = []
-        if self.alignment and self.alignment.alarms:
+        parts: list[str] = []
+        if self.alignment is None:
+            parts.append("alignment not audited (no history)")
+        elif self.alignment.alarms:
             ids = [a.proxy_id for a in self.alignment.alarms]
-            concerns.append(f"{len(ids)} proxy(ies) drifting: {ids}")
-        if self.alignment and self.alignment.unaudited:
-            concerns.append(f"{len(self.alignment.unaudited)} un-audited (low history)")
-        if self.reviews_overdue:
-            ids = [r.entry_id for r in self.reviews_overdue]
-            concerns.append(f"{len(ids)} lapsed review(s): {ids}")
+            parts.append(f"{len(ids)} proxy(ies) drifting: {ids}")
+        elif self.alignment.unaudited:
+            parts.append(f"{len(self.alignment.unaudited)} un-audited (low history)")
+        else:
+            parts.append("proxies tracking their objectives, full audit coverage")
 
-        if concerns:
-            return "PASSED L1, but " + "; ".join(concerns)
-        return (
-            "PASSED L1; proxies tracking their objectives, full audit coverage, "
-            "no lapsed reviews"
-        )
+        if not self.reviews_checked:
+            parts.append("reviews not checked (registry unavailable)")
+        elif self.reviews_overdue:
+            ids = [r.entry_id for r in self.reviews_overdue]
+            parts.append(f"{len(ids)} lapsed review(s): {ids}")
+        else:
+            parts.append("no lapsed reviews")
+
+        return "PASSED L1; " + "; ".join(parts)
 
 
 def run_pipeline(
@@ -85,7 +91,9 @@ def run_pipeline(
         from .governance import reviews_overdue
 
         report.reviews_overdue = reviews_overdue(registry_path)
+        report.reviews_checked = True
     except FileNotFoundError:
         report.reviews_overdue = []
+        report.reviews_checked = False
 
     return report

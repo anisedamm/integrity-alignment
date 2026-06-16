@@ -47,12 +47,17 @@ class AuditConfig:
     @classmethod
     def from_registry(cls, path: str | Path) -> "AuditConfig":
         block = load_registry_doc(path).get("audit_config") or {}
+
+        def _num(key, default, cast):
+            # An explicit null in the registry falls back to the default rather
+            # than crashing cast(None) - a missing value is not a zero threshold.
+            val = block.get(key, default)
+            return default if val is None else cast(val)
+
         return cls(
-            min_correlation=float(block.get("min_correlation", DEFAULT_MIN_CORRELATION)),
-            max_green_target_gap=float(
-                block.get("max_green_target_gap", DEFAULT_MAX_GREEN_TARGET_GAP)
-            ),
-            min_history=int(block.get("min_history", DEFAULT_MIN_HISTORY)),
+            min_correlation=_num("min_correlation", DEFAULT_MIN_CORRELATION, float),
+            max_green_target_gap=_num("max_green_target_gap", DEFAULT_MAX_GREEN_TARGET_GAP, float),
+            min_history=_num("min_history", DEFAULT_MIN_HISTORY, int),
         )
 
 

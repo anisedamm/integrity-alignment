@@ -184,6 +184,31 @@ derivative cannot be cleaner than an ancestor that was withdrawn. `attribute` no
 closes with "Still trustworthy?" so a lookup surfaces a retraction immediately,
 and the taint rides the same `parents` lineage that licensing and derivation use.
 
+## Step 11 — A review pass: bugs found and the system solidified
+
+Running the whole system adversarially surfaced four issues, each fixed with a
+regression test (the suite is the record):
+
+- **Crash (governance):** `registry_l1_mismatches` did `list(None)` when a
+  list-valued proxy (`score_in_range`) lacked a registry threshold. A
+  `_threshold_matches` helper now reports the mismatch instead of raising.
+- **Crash (L3):** `AuditConfig.from_registry` did `float(None)` on an explicit
+  null in the registry; a null now falls back to the default (a missing value is
+  not a zero threshold).
+- **Correctness (authorship):** retraction records were treated as authored works
+  by recognition and novelty - a withdrawal's reason text could be "recognised"
+  or counted as prior art. `RETRACTION_KIND` is now a ledger constant and both
+  layers skip it.
+- **False green (pipeline):** with no history and no registry, the headline still
+  read "full audit coverage, no lapsed reviews" - a clean bill for checks that
+  never ran. The headline now distinguishes *not checked* from *checked and
+  clean*; `reviews_checked` makes the registry-unavailable case explicit. This is
+  the project's own thesis turned on its own output.
+
+Also expanded: the published manifest now states **standing** (what is retracted
+or tainted), so a defensive-publication record never silently shows withdrawn
+work as current.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

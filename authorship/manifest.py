@@ -26,6 +26,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .ledger import GENESIS_HASH, Ledger
+from .revocation import resweep
 
 
 def _short(h: str, n: int = 12) -> str:
@@ -38,6 +39,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
     v = ledger.verify()
     head = ledger.head_hash
     keys = sorted({r.public_key for r in ledger.records if r.public_key})
+    sweep = resweep(ledger)
 
     lines = [
         "# Authorship manifest — defensive publication",
@@ -52,6 +54,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         f"- chain status: **{'intact' if v.ok else 'BROKEN: ' + v.reason}**",
         f"- signatures: **{v.signed}/{len(ledger.records)}** "
         + ("valid" if v.signatures_ok else "**INVALID**"),
+        f"- standing: **{'all active' if sweep.clean else sweep.summary}**",
     ]
     if keys:
         lines.append("- signing public key(s) — verify against these:")

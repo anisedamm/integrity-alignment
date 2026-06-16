@@ -18,9 +18,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .ledger import Ledger
-
-RETRACTION_KIND = "retraction"
+from .ledger import Ledger, RETRACTION_KIND
 
 
 @dataclass

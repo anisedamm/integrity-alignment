@@ -111,9 +111,19 @@ def registry_l1_mismatches(path: str | Path) -> list[str]:
             continue
         code = PROXY_THRESHOLDS[pid]
         reg = proxy.get("threshold")
-        if list(code) != list(reg) if isinstance(code, (list, tuple)) else code != reg:
+        if not _threshold_matches(code, reg):
             out.append(f"{pid}: registry={reg!r} != code={code!r}")
     return out
+
+
+def _threshold_matches(code, reg) -> bool:
+    """Compare a code threshold to a registry one without crashing on a missing
+    or wrongly-typed registry value (a list-valued code vs. None must not raise)."""
+    if isinstance(code, (list, tuple)):
+        if not isinstance(reg, (list, tuple)):
+            return False
+        return list(code) == list(reg)
+    return code == reg
 
 
 def under_attributed(path: str | Path) -> list[AttributionGap]:

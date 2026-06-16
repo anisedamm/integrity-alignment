@@ -39,6 +39,10 @@ from .provenance import SOURCE_AUTHOR
 
 GENESIS_HASH = "0" * 64
 
+# A retraction is a record that withdraws another (see revocation.py). It is
+# metadata about a work, not a work itself, so recognition and novelty exclude it.
+RETRACTION_KIND = "retraction"
+
 
 @dataclass
 class AuthorshipRecord:

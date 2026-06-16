@@ -162,6 +162,16 @@ def test_pipeline_full_run_healthy():
     assert "tracking their objectives" in report.headline
 
 
+def test_headline_does_not_claim_unrun_checks(tmp_path):
+    # No history and an unreadable registry: the headline must say what was NOT
+    # checked, never imply a clean bill (no false green).
+    report = run_pipeline(make_batch(), registry_path=tmp_path / "missing.yaml")
+    assert report.integrity.passed
+    assert "not audited" in report.headline
+    assert "reviews not checked" in report.headline
+    assert "full audit coverage" not in report.headline
+
+
 def test_pipeline_headline_flags_proxy_drift():
     ref = make_batch(seed=1)
     cur = make_batch(seed=2)
