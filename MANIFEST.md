@@ -4,9 +4,9 @@ This document is a tamper-evident, timestamped record of original
 authorship. It is published openly: the goal is to establish priority
 *and* keep the information available to science, not to hide it.
 
-- generated_at: `2026-06-16T15:13:43.745942+00:00`
+- generated_at: `2026-06-16T15:16:46.029814+00:00`
 - records: **4**
-- chain head hash: `b5db9f2089c236d94eabc4d96e5fb9aa6c418c3137cda6fa27af2fbd3c1f33ef`
+- chain head hash: `3af1caf7b043675d4a2106fcb1dc32039c43ccf67ee2c92d7ebbaeab23e5a38d`
 - chain status: **intact**
 - signatures: **0/4** valid
 - standing: **all active**
@@ -18,10 +18,10 @@ TSA) to turn 'recorded' into real-world provable 'recorded by this date'.
 
 | # | id | title | owner | source | kind | license | recorded_at | content_hash | signed | anchor |
 |---|----|-------|-------|--------|------|---------|-------------|--------------|--------|--------|
-| 0 | `information-framework` | Three-layer integrity & alignment framework | anise.damm | author | framework | CC-BY | 2026-06-16T15:13:43.247476+00:00 | `e4c5659553f9...` | — | `git:5bd07a7302e43e664ba5ab13533b4a99e4c2ad91` |
-| 1 | `information-readme` | Information: framework overview | anise.damm | author | document | CC-BY | 2026-06-16T15:13:43.405691+00:00 | `411dcdde828f...` | — | `git:5bd07a7302e43e664ba5ab13533b4a99e4c2ad91` |
-| 2 | `authorship-flow` | Authorship flow | anise.damm | collaboration | reasoning | CC-BY | 2026-06-16T15:13:43.509766+00:00 | `463c407aef8e...` | — | `git:5bd07a7302e43e664ba5ab13533b4a99e4c2ad91` |
-| 3 | `build-flow` | Build flow | anise.damm | collaboration | reasoning | CC-BY | 2026-06-16T15:13:43.682868+00:00 | `ee72485a2323...` | — | `git:5bd07a7302e43e664ba5ab13533b4a99e4c2ad91` |
+| 0 | `information-framework` | Three-layer integrity & alignment framework | anise.damm | author | framework | CC-BY | 2026-06-16T15:16:45.512323+00:00 | `e4c5659553f9...` | — | `git:9ba47458dd3c5172d8197ba2f4d31ad73e080f35` |
+| 1 | `information-readme` | Information: framework overview | anise.damm | author | document | CC-BY | 2026-06-16T15:16:45.673017+00:00 | `411dcdde828f...` | — | `git:9ba47458dd3c5172d8197ba2f4d31ad73e080f35` |
+| 2 | `authorship-flow` | Authorship flow | anise.damm | collaboration | reasoning | CC-BY | 2026-06-16T15:16:45.775973+00:00 | `463c407aef8e...` | — | `git:9ba47458dd3c5172d8197ba2f4d31ad73e080f35` |
+| 3 | `build-flow` | Build flow | anise.damm | collaboration | reasoning | CC-BY | 2026-06-16T15:16:45.967523+00:00 | `ac4ef43c9489...` | — | `git:9ba47458dd3c5172d8197ba2f4d31ad73e080f35` |
 
 ## How to verify
 

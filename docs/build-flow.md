@@ -245,6 +245,18 @@ false green: the system's first rule, applied to its own proof of time. The git
 ref is validated as a hex sha before it is ever handed to git, so a crafted anchor
 cannot smuggle in a flag.
 
+## Step 14 — The repo gates its own integrity
+
+The first pipeline applied the L1 idea to itself: the test suite is a pass/fail
+gate on every commit. This closes the loop for the authorship half too. CI now
+runs an `integrity` job - `python -m authorship audit` (chain + signatures +
+standing + manifest freshness) and `python -m authorship anchor` (every external
+anchor resolves to its witness) - so the repository cannot merge a state where
+the ledger has drifted from its manifest, a record has been tampered with, or an
+anchor points nowhere. The job checks out full history (`fetch-depth: 0`) so the
+`git:` anchors can be resolved against the commits they name. The system now
+guards its own integrity the same way it asks you to guard yours.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced
