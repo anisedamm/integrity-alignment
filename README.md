@@ -276,6 +276,32 @@ tampering with the auditor is tamper-*evident* (committed, git-anchored, CI-gate
 even though — like every claim here — it bottoms out, honestly, in a human reading
 a diff.
 
+### alignment = purpose × truth (per piece of information)
+
+`signal` asks *is the backing itself trustworthy?* (a system-level verdict).
+**`align`** asks a different, per-information question — *where does this sit in
+the stream of known knowledge?* — and it is **descriptive, never a gate**:
+
+- **purpose** — its contribution to the stream: how much it adds that is not
+  already on record (from novelty, `1 − similarity`).
+- **truth** — how well it coheres with the whole recorded corpus: the corpus is
+  sound (chain verifies), distinct sources corroborate it, and it does not cohere
+  with retracted/tainted material. This is **corpus-coherence, a proxy — not an
+  oracle of absolute truth** (no system can reveal that).
+
+```
+$ python -m authorship align draft.md
+alignment = purpose(0.62) x truth(0.50) = 0.31  ->  new but partly corroborated
+```
+
+Because it is a product, the quadrants are honest: brand-new work is *purposeful
+but not-yet-aligned* (high purpose × low truth) until corroboration accrues — a
+description of its place, **not** a judgement of worth, and the system still
+protects it in full. A restatement coheres but adds little; a duplicate does
+neither. Two levels, both products: `signal = integrity × direction` (is the
+backing sound and pointed at truth?) and `alignment = purpose × truth` (what is
+this information's place and fit?).
+
 Same idea from the command line (defaults to `authorship_ledger.jsonl`):
 
 ```bash

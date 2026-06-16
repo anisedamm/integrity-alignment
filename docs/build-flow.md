@@ -285,6 +285,32 @@ it is not. When both hold, the system is exactly what it set out to be: a backin
 that distinguishes and protects truth. CI now runs `selfcheck`, `audit`, `anchor`
 and `signal` on every push, so the repository proves its own signal == 1.
 
+## Step 16 — Alignment of information: purpose x truth
+
+`signal` measures the *system* (is the backing sound and pointed at truth?). This
+step adds the measure one level down - the place of a single *piece of
+information* in the stream of known knowledge:
+
+> **alignment = purpose x truth**
+
+- **purpose** - contribution to the stream: how much it adds that is not already
+  on record (novelty, `1 - similarity`). A duplicate adds nothing; new material
+  adds a lot.
+- **truth** - coherence with the whole recorded corpus: the corpus is sound (the
+  chain verifies), distinct sources corroborate it, and it does not cohere with
+  retracted or tainted material. Stated plainly as a **proxy for corpus-coherence,
+  not an oracle of absolute truth** - the cardinal limit the P-docs named: data
+  cannot reveal its own legitimacy.
+
+It is **descriptive, never a gate** (L2-Observation-shaped). The product makes the
+quadrants honest: brand-new work scores high purpose x low truth - *purposeful but
+not yet aligned*, because corroboration has not accrued. That is a description of
+its place in the body of knowledge, not a verdict on its worth, and nothing about
+a low alignment withdraws the protection the rest of the system gives it. As a
+work is corroborated, cited, and derived upon, its truth-fit - and so its
+alignment - rises. The two products live at two levels and do not collapse into
+one: `signal` guards the backing; `alignment` situates the knowledge.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

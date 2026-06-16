@@ -28,6 +28,7 @@ from pathlib import Path
 from .imprint import Imprinter
 from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
+from .alignment import compute_alignment
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
 from .config import Config
@@ -204,6 +205,12 @@ def cmd_signal(args: argparse.Namespace) -> int:
     return 0 if sig.value else 1
 
 
+def cmd_align(args: argparse.Namespace) -> int:
+    a = compute_alignment(_read(args.file), Ledger(args.ledger))
+    print(a.summary)
+    return 0
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -334,6 +341,10 @@ def build_parser() -> argparse.ArgumentParser:
     sg = sub.add_parser("signal", help="signal = alignment(integrity) x direction(truth)")
     sg.add_argument("--repo", default=".")
     sg.set_defaults(func=cmd_signal)
+
+    al = sub.add_parser("align", help="alignment = purpose x truth for a file vs the corpus")
+    al.add_argument("file")
+    al.set_defaults(func=cmd_align)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")

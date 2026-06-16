@@ -52,6 +52,7 @@ from .anchors import (
 from .config import Config
 from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
 from .signal import compute_signal, Signal
+from .alignment import compute_alignment, Alignment, CORROBORATION_TARGET
 from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
@@ -135,4 +136,8 @@ __all__ = [
     # signal = alignment(integrity) x direction(truth)
     "compute_signal",
     "Signal",
+    # alignment = purpose x truth (per-information, descriptive)
+    "compute_alignment",
+    "Alignment",
+    "CORROBORATION_TARGET",
 ]
