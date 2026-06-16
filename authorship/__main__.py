@@ -1,12 +1,19 @@
-"""Command-line front end for the authorship framework.
+"""Command-line front end for the authorship framework - the active recorder.
 
-    # Document original authorship, with a timestamp, in the chained ledger:
-    python -m authorship register paper.md --author "anise.damm" --title "My Framework"
+    # Press your information into the timestamped, chained record:
+    python -m authorship imprint paper.md --author "anise.damm" --title "My framework"
 
-    # Ask the model whether a candidate sources from a registered framework:
-    python -m authorship recognise suspect.md
+    # Record a model-produced reflection, honestly, with its lineage:
+    python -m authorship imprint draft.md --author "anise.damm" --title "Expansion" \
+        --source mirror --actor claude --parents my-framework
 
-    # Prove the ledger has not been tampered with since each entry was written:
+    # Ask the three questions about any artifact (where from / who / is it new):
+    python -m authorship attribute suspect.md
+
+    # Publish priority without hiding the work (defensive publication):
+    python -m authorship manifest --out MANIFEST.md
+
+    # Prove the record has not been tampered with:
     python -m authorship verify
 
 Defaults to the repo-level ledger file `authorship_ledger.jsonl`.
@@ -18,7 +25,10 @@ import argparse
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .imprint import Imprinter
 from .ledger import Ledger
+from .manifest import build_manifest, write_manifest
+from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 
 DEFAULT_LEDGER = "authorship_ledger.jsonl"
@@ -28,38 +38,56 @@ def _read(path: str) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
-def cmd_register(args: argparse.Namespace) -> int:
-    ledger = Ledger(args.ledger)
+def _parents(value: str | None) -> list[str]:
+    return [p.strip() for p in value.split(",") if p.strip()] if value else []
+
+
+def cmd_imprint(args: argparse.Namespace) -> int:
+    imprinter = Imprinter(Ledger(args.ledger))
     artifact_id = args.id or Path(args.file).stem
-    rec = ledger.register(
-        artifact_id=artifact_id,
+    receipt = imprinter.imprint(
+        text=_read(args.file),
         author=args.author,
         title=args.title or artifact_id,
-        text=_read(args.file),
+        artifact_id=artifact_id,
+        kind=args.kind,
+        source=args.source,
+        source_actor=args.actor,
+        parents=_parents(args.parents),
         created_claimed=args.created,
         external_anchor=args.anchor,
     )
-    print(f"registered '{rec.title}' by {rec.author}")
-    print(f"  id            {rec.id}")
-    print(f"  recorded_at   {rec.recorded_at}")
-    print(f"  content_hash  {rec.content_hash}")
-    print(f"  entry_hash    {rec.entry_hash}")
-    print(f"  prev_hash     {rec.prev_hash}")
-    if rec.external_anchor:
-        print(f"  anchor        {rec.external_anchor}")
+    print(receipt.summary)
+    return 0
+
+
+def cmd_attribute(args: argparse.Namespace) -> int:
+    imprinter = Imprinter(Ledger(args.ledger))
+    print(imprinter.attribute(_read(args.file)).report)
+    return 0
+
+
+def cmd_manifest(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    if args.out:
+        write_manifest(ledger, args.out)
+        print(f"wrote manifest for {len(ledger.records)} record(s) to {args.out}")
+        print(f"chain head hash: {ledger.head_hash}")
+    else:
+        print(build_manifest(ledger), end="")
     return 0
 
 
 def cmd_recognise(args: argparse.Namespace) -> int:
-    ledger = Ledger(args.ledger)
-    result = Recogniser(ledger, threshold=args.threshold).recognise(_read(args.file))
+    result = Recogniser(Ledger(args.ledger), threshold=args.threshold).recognise(
+        _read(args.file)
+    )
     print(result.verdict)
     if args.verbose and result.candidates:
         print("\n  ranked candidates:")
         for a in result.candidates:
             mark = "==" if a.exact_match else "~ "
             print(f"   {mark} {a.similarity:>6.2f}  {a.author} / {a.title} [{a.record_id}]")
-    # Non-zero exit when nothing is recognised, so it composes in shell/CI.
     return 0 if result.tier in ("VERBATIM", "RECOGNISED") else 1
 
 
@@ -79,23 +107,35 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ledger", default=DEFAULT_LEDGER, help="path to the JSONL ledger")
     sub = p.add_subparsers(dest="command", required=True)
 
-    r = sub.add_parser("register", help="record original authorship with a timestamp")
-    r.add_argument("file")
-    r.add_argument("--author", required=True)
-    r.add_argument("--title")
-    r.add_argument("--id")
-    r.add_argument("--created", help="author-claimed creation date (unverified)")
-    r.add_argument("--anchor", help="external timestamp anchor (git SHA / TSA / URL)")
-    r.set_defaults(func=cmd_register)
+    im = sub.add_parser("imprint", help="record authorship with a timestamp + provenance")
+    im.add_argument("file")
+    im.add_argument("--author", required=True, help="who owns it / holds priority")
+    im.add_argument("--title")
+    im.add_argument("--id")
+    im.add_argument("--kind", default="artifact", help="framework / document / reasoning / data")
+    im.add_argument("--source", default=SOURCE_AUTHOR, help="author / mirror / collaboration / external")
+    im.add_argument("--actor", help="the producing agent (e.g. a model name)")
+    im.add_argument("--parents", help="comma-separated ids this reflects (lineage)")
+    im.add_argument("--created", help="author-claimed creation date (unverified)")
+    im.add_argument("--anchor", help="external timestamp anchor (git SHA / TSA / URL)")
+    im.set_defaults(func=cmd_imprint)
 
-    g = sub.add_parser("recognise", help="attribute an artifact to a registered author")
-    g.add_argument("file")
-    g.add_argument("--threshold", type=float, default=RECOGNITION_THRESHOLD)
-    g.add_argument("-v", "--verbose", action="store_true")
-    g.set_defaults(func=cmd_recognise)
+    rc = sub.add_parser("recognise", help="similarity-only attribution to an author")
+    rc.add_argument("file")
+    rc.add_argument("--threshold", type=float, default=RECOGNITION_THRESHOLD)
+    rc.add_argument("-v", "--verbose", action="store_true")
+    rc.set_defaults(func=cmd_recognise)
 
-    v = sub.add_parser("verify", help="check the ledger chain is untampered")
-    v.set_defaults(func=cmd_verify)
+    at = sub.add_parser("attribute", help="where from / who is the source / is it new")
+    at.add_argument("file")
+    at.set_defaults(func=cmd_attribute)
+
+    mf = sub.add_parser("manifest", help="render a publishable priority manifest")
+    mf.add_argument("--out", help="write to this path instead of stdout")
+    mf.set_defaults(func=cmd_manifest)
+
+    vf = sub.add_parser("verify", help="check the ledger chain is untampered")
+    vf.set_defaults(func=cmd_verify)
     return p
 
 

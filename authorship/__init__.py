@@ -1,19 +1,19 @@
-"""Authorship: recognise a framework as sourced from an individual, and keep a
-tamper-evident, timestamped record of who authored what.
+"""Authorship: an active recorder that protects "this was mine first".
 
-Two capabilities, built on the integrity pipeline's core thesis - *a green
-check is a proxy, not a proof*:
+It answers four questions about any piece of information, and keeps the answers
+in a tamper-evident, timestamped, openly-publishable record:
 
-  * **Recognition** (`Recogniser`) - a similarity model that attributes a
-    candidate artifact to a registered author. It reports VERBATIM identity as
-    proof but RECOGNISED similarity only as a proxy for authorship.
-  * **Ledger** (`Ledger`) - an append-only, hash-chained log that documents
-    original authorship with timestamps and can prove it has not been tampered
-    with via `verify()`.
+    Is this mine (and mine first)?  -> hash-chained ledger + published manifest
+    Where did it come from?         -> lineage (parents) + recogniser match
+    Who is the source?              -> the source axis: author vs *mirror* vs ...
+    Is it new information?          -> novelty against your own imprinted corpus
 
-The honest framing of every output - what is proof, what is only a proxy, and
-what a timestamp does and does not establish - is the point, and mirrors how
-the data pipeline treats its own gates (see docs/authorship-flow.md).
+The spine is the integrity pipeline's thesis - *a check is a proxy, not a
+proof* - applied to authorship: integrity (a content hash) is proof; recognition
+(a similarity) and source (an attestation) are proxies; a timestamp is proof
+only as far as its external anchor. The framework's discipline is to never let
+the proxy wear the proof's clothes. See docs/authorship-flow.md and
+docs/build-flow.md.
 """
 
 from .fingerprint import Fingerprint, fingerprint, jaccard, normalize, shingles
@@ -24,18 +24,56 @@ from .recognise import (
     RecognitionResult,
     RECOGNITION_THRESHOLD,
 )
+from .provenance import (
+    SOURCE_AUTHOR,
+    SOURCE_MIRROR,
+    SOURCE_COLLABORATION,
+    SOURCE_EXTERNAL,
+    VALID_SOURCES,
+    is_original,
+    integrity_warnings,
+)
+from .novelty import (
+    NoveltyAssessment,
+    assess_novelty,
+    RESTATEMENT_THRESHOLD,
+)
+from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
+from .manifest import build_manifest, write_manifest
 
 __all__ = [
+    # fingerprinting
     "Fingerprint",
     "fingerprint",
     "jaccard",
     "normalize",
     "shingles",
+    # ledger
     "AuthorshipRecord",
     "ChainVerification",
     "Ledger",
+    # recognition
     "Attribution",
     "Recogniser",
     "RecognitionResult",
     "RECOGNITION_THRESHOLD",
+    # provenance (author vs mirror)
+    "SOURCE_AUTHOR",
+    "SOURCE_MIRROR",
+    "SOURCE_COLLABORATION",
+    "SOURCE_EXTERNAL",
+    "VALID_SOURCES",
+    "is_original",
+    "integrity_warnings",
+    # novelty
+    "NoveltyAssessment",
+    "assess_novelty",
+    "RESTATEMENT_THRESHOLD",
+    # active recorder
+    "Imprinter",
+    "ImprintReceipt",
+    "ProvenanceAnswer",
+    # publication
+    "build_manifest",
+    "write_manifest",
 ]

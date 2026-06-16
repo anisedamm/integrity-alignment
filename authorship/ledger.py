@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .fingerprint import Fingerprint, fingerprint
+from .provenance import SOURCE_AUTHOR
 
 GENESIS_HASH = "0" * 64
 
@@ -44,13 +45,18 @@ class AuthorshipRecord:
     """One immutable claim of authorship, chained to its predecessor."""
 
     id: str                     # stable slug/key for the artifact
-    author: str                 # who is claimed to have authored it
+    author: str                 # who *owns* it / holds priority ("is this mine?")
     title: str                  # human-readable name of the work
     content_hash: str
     normalized_hash: str
     signature: list[int]
     n_shingles: int
     recorded_at: str            # UTC ISO-8601, set by this system
+    kind: str = "artifact"      # framework / document / reasoning / data / ...
+    source: str = SOURCE_AUTHOR  # how it was produced: author vs mirror vs ...
+    source_actor: str | None = None  # the producing agent (e.g. a model name)
+    parents: list[str] = field(default_factory=list)  # lineage: ids it reflects
+    schema_version: int = 2
     created_claimed: str | None = None   # author-stated creation date (unverified)
     external_anchor: str | None = None   # git SHA / TSA token / URL, if any
     prev_hash: str = GENESIS_HASH
@@ -107,6 +113,10 @@ class Ledger:
         author: str,
         title: str,
         text: str,
+        kind: str = "artifact",
+        source: str = SOURCE_AUTHOR,
+        source_actor: str | None = None,
+        parents: list[str] | None = None,
         created_claimed: str | None = None,
         external_anchor: str | None = None,
         recorded_at: str | None = None,
@@ -126,6 +136,10 @@ class Ledger:
             signature=list(fp.signature),
             n_shingles=fp.n_shingles,
             recorded_at=recorded_at or datetime.now(timezone.utc).isoformat(),
+            kind=kind,
+            source=source,
+            source_actor=source_actor,
+            parents=list(parents) if parents else [],
             created_claimed=created_claimed,
             external_anchor=external_anchor,
             prev_hash=self.head_hash,

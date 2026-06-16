@@ -1,0 +1,151 @@
+"""Imprint: the active recorder that ties the pieces into one workflow.
+
+Two operations, both built on the existing fingerprint / ledger / recogniser /
+novelty pieces:
+
+  * `imprint(...)` - the act of pressing your information into the record. It
+    assesses novelty *first* (so the receipt tells you whether you just recorded
+    something new), checks provenance honesty, then appends a timestamped,
+    hash-chained entry. This is the "this was mine first" act.
+
+  * `attribute(text)` - the lookup. Given any artifact it answers the three
+    questions in one report:
+        Where did it come from?  -> closest imprint + that record's lineage
+        Who is the source?       -> author vs mirror, from the matched record
+        Is it new?               -> novelty against your corpus
+
+`attribute` reads, `imprint` writes - so you can interrogate a stranger's text
+without recording it, and record your own without first interrogating it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .ledger import AuthorshipRecord, Ledger
+from .novelty import NoveltyAssessment, assess_novelty
+from .provenance import SOURCE_AUTHOR, integrity_warnings
+from .recognise import RecognitionResult, Recogniser
+
+
+@dataclass
+class ImprintReceipt:
+    """Proof of the act of recording, returned the moment it happens."""
+
+    record: AuthorshipRecord
+    novelty: NoveltyAssessment
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def summary(self) -> str:
+        r = self.record
+        head = (
+            f"imprinted '{r.title}' as {r.author}'s ({r.source}) at "
+            f"{r.recorded_at}\n  entry_hash {r.entry_hash}"
+        )
+        if self.warnings:
+            head += "\n  provenance warnings:\n    - " + "\n    - ".join(self.warnings)
+        return head + "\n  novelty: " + self.novelty.summary
+
+
+@dataclass
+class ProvenanceAnswer:
+    """The three questions, answered together for one candidate artifact."""
+
+    recognition: RecognitionResult
+    novelty: NoveltyAssessment
+    source: str | None            # who is the source, if recognised
+    source_actor: str | None
+    owner: str | None             # who holds priority, if recognised
+    lineage: list[str] = field(default_factory=list)
+
+    @property
+    def report(self) -> str:
+        lines = [
+            "Where did it come from? "
+            + (
+                f"{self.recognition.best.author}'s '{self.recognition.best.title}'"
+                + (f", reflecting {self.lineage}" if self.lineage else "")
+                if self.recognition.best
+                else "no match in the record"
+            ),
+            "Who is the source?      "
+            + (
+                f"{self.owner} (produced as: {self.source})"
+                if self.source
+                else "unattributed - not in the record"
+            ),
+            "Is it new?              " + self.novelty.summary,
+            "Mine first?             " + self.recognition.verdict,
+        ]
+        return "\n".join(lines)
+
+
+class Imprinter:
+    """An active recorder over a single ledger."""
+
+    def __init__(self, ledger: Ledger):
+        self.ledger = ledger
+        self.recogniser = Recogniser(ledger)
+
+    def imprint(
+        self,
+        *,
+        text: str,
+        author: str,
+        title: str,
+        artifact_id: str,
+        kind: str = "artifact",
+        source: str = SOURCE_AUTHOR,
+        source_actor: str | None = None,
+        parents: list[str] | None = None,
+        created_claimed: str | None = None,
+        external_anchor: str | None = None,
+        recorded_at: str | None = None,
+    ) -> ImprintReceipt:
+        """Record `text` into the chain and return a receipt with its novelty."""
+        novelty = assess_novelty(text, self.ledger)
+        warnings = integrity_warnings(
+            source, source_actor=source_actor, parents=parents
+        )
+        record = self.ledger.register(
+            artifact_id=artifact_id,
+            author=author,
+            title=title,
+            text=text,
+            kind=kind,
+            source=source,
+            source_actor=source_actor,
+            parents=parents,
+            created_claimed=created_claimed,
+            external_anchor=external_anchor,
+            recorded_at=recorded_at,
+        )
+        return ImprintReceipt(record=record, novelty=novelty, warnings=warnings)
+
+    def attribute(self, text: str) -> ProvenanceAnswer:
+        """Answer where it came from, who the source is, and whether it's new."""
+        recognition = self.recogniser.recognise(text)
+        novelty = assess_novelty(text, self.ledger)
+
+        source = source_actor = owner = None
+        lineage: list[str] = []
+        if recognition.best is not None and recognition.tier in ("VERBATIM", "RECOGNISED"):
+            matched = next(
+                (r for r in self.ledger.records if r.id == recognition.best.record_id),
+                None,
+            )
+            if matched is not None:
+                source = matched.source
+                source_actor = matched.source_actor
+                owner = matched.author
+                lineage = matched.parents
+
+        return ProvenanceAnswer(
+            recognition=recognition,
+            novelty=novelty,
+            source=source,
+            source_actor=source_actor,
+            owner=owner,
+            lineage=lineage,
+        )

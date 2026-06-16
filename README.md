@@ -93,15 +93,64 @@ def l3(history):          return audit_proxies("proxy_registry.yaml", history)
 
 ## Authorship & IP framework
 
-`authorship/` answers a different question with the *same* discipline: **whose
-framework is this, and since when?** It splits the question into three signals
-and refuses to let a weaker one borrow a stronger one's authority.
+`authorship/` is an **active recorder** that protects *"this was mine first"*. It
+answers four questions about any piece of information and keeps the answers in a
+tamper-evident, timestamped, openly-publishable record — refusing to let a weaker
+signal borrow a stronger one's authority.
 
-| Signal | Module | What it asks | What it proves |
-|--------|--------|--------------|----------------|
-| **Integrity** | `fingerprint.py` | has this been tampered with? | a content hash — exact, unforgeable |
-| **Recognition** | `recognise.py` | does this derive from a registered work? | a similarity — a **proxy**, never proof |
-| **Authorship** | `ledger.py` | who recorded it first? | a hash-chained timestamp — order, proof only as good as its anchor |
+| Question | Module | What it proves |
+|----------|--------|----------------|
+| Is this mine, and **mine first**? | `ledger.py` + `manifest.py` | a hash-chained timestamp + a published anchor — order is proof; absolute time is proof only as good as its anchor |
+| **Where did it come from?** | `imprint.py` (lineage) + `recognise.py` | the closest prior work and the lineage it reflects |
+| **Who is the source?** | `provenance.py` | the source axis: **author vs mirror** vs collaboration vs external |
+| **Is it new information?** | `novelty.py` | novelty against your own corpus — new *relative to your record* |
+
+### Distinguishing a mirror (an AI) from its author (you)
+
+The load-bearing idea: separate **`author`** (who *owns* it and holds priority)
+from **`source`** (how it was *produced*). A model — Claude included — is a
+*mirror*: it can produce a sentence without being the source of the idea. So a
+mirror-produced record must declare its **lineage** (`parents`) — the
+author-information it reflects — and the recorder warns (never blocks) when that
+lineage is missing, so a reflection can never be silently promoted to an
+origination. `source` is an **attestation**, not a forensic finding: what the
+framework guarantees is that the attestation, once made, is timestamped and
+immutable.
+
+### Protect by publishing, not by hiding
+
+Priority is established by **defensive publication** — the open counterpart to a
+patent's disclosure. `manifest.py` renders the whole chain into one shareable
+document ([`MANIFEST.md`](MANIFEST.md)) whose load-bearing line is the **chain
+head hash**: because every entry is chained, that single hash commits to the
+entire history. Anchor it to a witness you do not control (commit it to git;
+stamp it with OpenTimestamps / an RFC-3161 TSA) and the record becomes provable
+to third parties — protecting your information *without locking it away from the
+science it should feed*.
+
+```bash
+# Press your information into the record:
+python -m authorship imprint paper.md --author "anise.damm" --title "My framework"
+
+# Record an AI reflection honestly, with its lineage to your work:
+python -m authorship imprint draft.md --author "anise.damm" --title "Expansion" \
+    --source mirror --actor claude --parents my-framework
+
+# Ask the four questions about any artifact:
+python -m authorship attribute suspect.md
+
+# Publish priority (then commit MANIFEST.md to anchor it):
+python -m authorship manifest --out MANIFEST.md
+python -m authorship verify
+```
+
+The three lower-level signals each capability is built from:
+
+| Signal | Module | What it proves |
+|--------|--------|----------------|
+| **Integrity** | `fingerprint.py` | a content hash — exact, unforgeable |
+| **Recognition** | `recognise.py` | a similarity — a **proxy**, never proof |
+| **Authorship** | `ledger.py` | a hash-chained timestamp — order, proof only as good as its anchor |
 
 The recogniser is deliberately a **nearest-neighbour model over MinHash
 fingerprints**, not a classifier that announces a winner. It reports three tiers
@@ -142,7 +191,9 @@ tail. It does **not**, alone, prove absolute wall-clock time; for that, anchor
 the chain to a witness whose clock you do not control (commit the ledger to git,
 or attach an RFC-3161 / OpenTimestamps token via `external_anchor`).
 `created_claimed` is the author's unverified assertion; `recorded_at` is what
-the chain attests. The full reasoning is in
-[`docs/authorship-flow.md`](docs/authorship-flow.md).
+the chain attests. The design reasoning is in
+[`docs/authorship-flow.md`](docs/authorship-flow.md); the step-by-step build
+journal — a living document, imprinted alongside the code — is in
+[`docs/build-flow.md`](docs/build-flow.md).
 
 The package is **pure standard library** — it adds no dependencies to the repo.

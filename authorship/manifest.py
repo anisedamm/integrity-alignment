@@ -1,0 +1,90 @@
+"""Manifest: turn the private chain into public, real-world proof.
+
+Priority is protected here by *publication*, not secrecy. A secret record proves
+nothing to anyone else; a published one establishes "this existed, as mine, by
+this date" the moment a witness you do not control sees it. That is **defensive
+publication** - the open counterpart to a patent's disclosure - and it is how
+this framework protects your information without hiding it from the science it
+should feed.
+
+The manifest is a single, shareable document. Its load-bearing line is the
+**chain head hash**: because every record is chained, that one hash commits to
+the entire ledger. Anchor *it* to an external timestamp and the whole history is
+anchored at once. Concretely:
+
+  * commit the manifest to git and push - the commit graph is an independent,
+    externally-timestamped witness (this repo does exactly that);
+  * or stamp the head hash with OpenTimestamps / an RFC-3161 TSA;
+  * or post the head hash anywhere public and dated.
+
+Re-deriving the manifest later and finding the same head hash proves the record
+has not been altered since it was anchored.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from .ledger import GENESIS_HASH, Ledger
+
+
+def _short(h: str, n: int = 12) -> str:
+    return h[:n] + "..." if len(h) > n else h
+
+
+def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
+    """Render a publishable Markdown manifest of the whole ledger."""
+    stamp = generated_at or datetime.now(timezone.utc).isoformat()
+    v = ledger.verify()
+    head = ledger.head_hash
+
+    lines = [
+        "# Authorship manifest — defensive publication",
+        "",
+        "This document is a tamper-evident, timestamped record of original",
+        "authorship. It is published openly: the goal is to establish priority",
+        "*and* keep the information available to science, not to hide it.",
+        "",
+        f"- generated_at: `{stamp}`",
+        f"- records: **{len(ledger.records)}**",
+        f"- chain head hash: `{head}`",
+        f"- chain status: **{'intact' if v.ok else 'BROKEN: ' + v.reason}**",
+        "",
+        "Anchor the chain head hash above to a witness you do not control (commit",
+        "this file to git, or stamp the hash with OpenTimestamps / an RFC-3161",
+        "TSA) to turn 'recorded' into real-world provable 'recorded by this date'.",
+        "",
+        "| # | id | title | owner | source | kind | recorded_at | content_hash | anchor |",
+        "|---|----|-------|-------|--------|------|-------------|--------------|--------|",
+    ]
+    for i, r in enumerate(ledger.records):
+        anchor = r.external_anchor or "—"
+        lines.append(
+            f"| {i} | `{r.id}` | {r.title} | {r.author} | {r.source} | {r.kind} "
+            f"| {r.recorded_at} | `{_short(r.content_hash)}` | `{anchor}` |"
+        )
+
+    lines += [
+        "",
+        "## How to verify",
+        "",
+        "```bash",
+        "python -m authorship verify     # recompute the chain; any edit breaks it",
+        "python -m authorship manifest   # re-derive this file; head hash must match",
+        "```",
+        "",
+        "A record's `source` says how it was produced (author vs mirror); its",
+        "`owner` says who holds priority. A mirror-produced record names the",
+        "author-information it reflects in its lineage, so a reflection can never",
+        "be read as an origination.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def write_manifest(ledger: Ledger, path, *, generated_at: str | None = None) -> str:
+    """Write the manifest to `path` and return its text."""
+    from pathlib import Path
+
+    text = build_manifest(ledger, generated_at=generated_at)
+    Path(path).write_text(text, encoding="utf-8")
+    return text

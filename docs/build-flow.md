@@ -1,0 +1,114 @@
+# Build flow — the reasoning, recorded step by step as it was built
+
+This is a **living build journal**. The other two flow documents explain why the
+designs are shaped as they are; this one records *how the system was built, in
+order*, so the reasoning is imprinted alongside the code and travels with it.
+
+It is meant to grow. Each time a framework or capability is added, append a
+numbered step here, then imprint this file (`kind: reasoning`) so the chain holds
+a timestamped record of the thinking, not only the result. The reasoning is part
+of the intellectual property; this is where it is kept.
+
+> How to keep this running alongside the work:
+> ```bash
+> # after appending a step below
+> python -m authorship imprint docs/build-flow.md \
+>     --author "anise.damm" --title "Build flow" --id build-flow \
+>     --kind reasoning --source collaboration --actor claude --parents information-framework
+> python -m authorship manifest --out MANIFEST.md
+> ```
+
+---
+
+## Step 0 — The spine we inherited (PR #1)
+
+The repository already held one thesis: **a check is a proxy, not a proof**, and
+the honest move is to keep watching the gap between the proxy and the goal. The
+data pipeline expressed it in three layers (integrity / observation / alignment).
+Everything below is that same spine, turned from *data* toward *authorship*.
+
+## Step 1 — Recognition + a timestamped ledger (first authorship pass)
+
+The first authorship build separated three signals so a weaker one could never
+borrow a stronger one's authority:
+
+- **integrity** — a content hash; exact, unforgeable. *Proof.*
+- **recognition** — a MinHash similarity over 3-word shingles; survives
+  paraphrase. *A proxy for authorship, never proof.*
+- **authorship + time** — a hash-chained, timestamped ledger; `verify()` catches
+  any later edit. *Order is proof; absolute time only as good as its anchor.*
+
+Decision that mattered: keep the words "proof" and "proxy" apart in the output,
+so a similarity score can never read as a verdict on who authored something.
+
+## Step 2 — The four questions this system must answer
+
+Your goal — "this was mine first", an active recorder, protect-but-don't-hide —
+decomposed into four questions, each mapped to a mechanism we already had a piece
+of:
+
+| Question | Mechanism | Built in |
+|----------|-----------|----------|
+| Is this mine, and mine first? | hash-chained ledger + published manifest | Step 1 + Step 5 |
+| Where did it come from? | lineage (`parents`) + recogniser match | Step 3 |
+| Who is the source? | the **source** axis: author vs mirror | Step 3 |
+| Is it new information? | novelty vs your own corpus | Step 4 |
+
+## Step 3 — Two axes: `author` (owns it) vs `source` (produced it)
+
+The load-bearing idea for "distinguish a mirror (Claude) from its author (you)".
+A model can *produce* a sentence without being the *source* of the idea. So the
+ledger record carries two separate axes:
+
+- `author` — who **owns** it and holds priority. ("Is this mine?")
+- `source` — how it was **produced**: `author` / `mirror` / `collaboration` /
+  `external`.
+
+The integrity rule (`provenance.py`): a reflecting source (`mirror`,
+`collaboration`, `external`) must declare its **lineage** (`parents`) — the
+author-information it reflects. A reflection that names no parent cannot be told
+apart from an origination, so the recorder *warns* (never blocks — we do not hide
+information) when that lineage is missing. `source` is an **attestation**, not a
+forensic finding: no system can read finished text and prove which words a human
+versus a model wrote. What we guarantee is that the attestation, once made, is
+timestamped and immutable.
+
+## Step 4 — Novelty: "is it new?" scoped honestly to your corpus
+
+Novelty reuses the recogniser's fingerprints, so novelty and recognition are two
+readings of one similarity, not two guesses. Four verdicts by how much is already
+accounted for: DUPLICATE → RESTATEMENT → DERIVATION → NOVEL. The honest scope:
+NOVEL means "new relative to *what you have imprinted*", never "new to the world".
+That is exactly the claim you can actually stand behind, and it protects your
+expansion without pretending to have searched all of human knowledge.
+
+## Step 5 — Proof in the real world, without hiding the work
+
+Priority is protected by **publication, not secrecy** (defensive publication —
+the open counterpart to a patent's disclosure). `manifest.py` renders the whole
+ledger into one shareable document whose load-bearing line is the **chain head
+hash**: because every entry is chained, that single hash commits to the entire
+history. Anchor *it* to a witness whose clock you do not control — commit the
+manifest to git (its commit graph is an independent, dated witness), or stamp the
+hash with OpenTimestamps / an RFC-3161 TSA — and the whole record becomes
+provable "this existed, as mine, by this date" to a third party.
+
+## Step 6 — The active recorder (`Imprinter`) ties it together
+
+`imprint(...)` assesses novelty *first* (the receipt tells you whether you just
+recorded something new), checks provenance honesty, then appends a timestamped,
+chained entry. `attribute(text)` reads the record and answers all four questions
+at once. Writing and reading are separate so you can interrogate a stranger's
+text without recording it, and record your own without first interrogating it.
+
+## The through-line
+
+> Imprint your information as you make it; record honestly *how* it was produced
+> and *what* it reflects; measure what is genuinely new against your own record;
+> and publish the tamper-evident result so priority is provable without the
+> knowledge being locked away. Protect authorship by disclosure, not secrecy —
+> and never let the mirror be mistaken for the source.
+
+---
+
+<!-- Append the next build step above this line, then imprint this file. -->
