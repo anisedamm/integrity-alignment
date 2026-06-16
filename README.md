@@ -1,13 +1,29 @@
 # Information
 
 A repository about one idea: **a check is a proxy, not a proof — so tell the
-truth about the gap.** It carries two frameworks built on that spine:
+truth about the gap.** Two frameworks are built on that spine:
 
 1. A three-layer **data/ML integrity pipeline with an alignment angle**
-   (`integrity_pipeline/`).
-2. An **authorship & IP framework** that recognises a framework as sourced from
-   an individual, and documents original authorship with tamper-evident
-   timestamps (`authorship/`). See [Authorship & IP](#authorship--ip-framework).
+   (`integrity_pipeline/`) — fast pass/fail gates (L1), describe-don't-judge
+   observation (L2), and an anti-Goodhart alignment audit (L3) whose own
+   thresholds are registered, whose objective is *computed* not stipulated, whose
+   reviews are enforced, and whose sensitive lines carry a two-person rule.
+2. An **authorship & integrity framework** (`authorship/`) — an **open, drop-in,
+   self-protecting backing** anyone can use as evidence. It imprints information
+   into a tamper-evident, timestamped, optionally **signed** ledger; recognises a
+   framework as sourced from an individual; distinguishes a **mirror (an AI) from
+   its author**; protects expansion (**derivation** + a **license** lattice);
+   tracks **revocation**; publishes a defensive-publication **manifest**; verifies
+   external-time **anchors**; and computes the system-level **signal = integrity ×
+   direction(truth)** and each piece's **alignment = purpose × truth**, which
+   **accrues** as the corpus corroborates it. Truth is treated as *completeness*
+   (closer to 1, never 1), and the auditor stays **neutral** — protecting truth
+   without impeding or accelerating it. See
+   [Authorship & integrity](#authorship--ip-framework).
+
+All of `authorship/` is **pure standard library** (the Ed25519 signer is the
+vendored RFC 8032 reference), so it adds no dependencies. **131 tests**; CI gates
+the repo on its own integrity (`selfcheck · audit · anchor · signal`).
 
 ## Data/ML integrity pipeline
 
@@ -30,10 +46,32 @@ gap: the live answer to *"does pass/fail still mean what we think it means?"*
 integrity_pipeline/
   l1_integrity.py    # fast binary gates  (swap-in: pandera / great-expectations)
   l2_observation.py  # describe, don't judge (swap-in: evidently / whylogs)
-  l3_alignment.py    # proxy registry audit  (anti-Goodhart back-test)
+  l3_alignment.py    # proxy registry audit  (anti-Goodhart, direction-aware)
+  objective.py       # compute the realised objective (recall), not stipulate it
+  governance.py      # enforce reviews + the multi-collaborator two-person rule
   pipeline.py        # compose L1 -> L2 -> L3
 proxy_registry.yaml  # every threshold declared as a proxy, with provenance
-tests/test_pipeline.py
+
+authorship/          # pure standard library; no dependencies
+  fingerprint.py     # content hashes + MinHash recognition signature
+  ledger.py          # append-only, hash-chained, timestamped record
+  recognise.py       # attribute an artifact to a registered author
+  novelty.py         # is it new? (DUPLICATE / RESTATEMENT / DERIVATION / NOVEL)
+  provenance.py      # the source axis: author vs mirror vs collaboration vs external
+  imprint.py         # the active recorder: imprint / derive / retract / attribute
+  signing.py + _ed25519.py   # Ed25519 identity (vendored RFC 8032)
+  licenses.py        # rights lattice, enforced on derivation
+  revocation.py      # retraction + transitive resweep (integrity over time)
+  manifest.py        # defensive-publication manifest
+  anchors.py         # verifiable external time (git today; OTS/TSA pluggable)
+  audit.py           # one call: chain + signatures + standing + manifest freshness
+  config.py + init.py        # open, drop-in: author-stamp any environment + bookkeep
+  selfcheck.py       # the framework verifies its OWN code (self_manifest.json)
+  signal.py          # signal = alignment(integrity) x direction(truth)
+  alignment.py + accrual.py  # alignment = purpose x truth, accruing over time
+  truth.py           # truth as completeness of an authored frame (closer to 1)
+authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json
+tests/                # 131 tests across both frameworks
 ```
 
 ## Quickstart
