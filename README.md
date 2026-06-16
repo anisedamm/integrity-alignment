@@ -369,7 +369,9 @@ The log can **fill itself**: imprint or derive with `--accrue` (or
 `Imprinter(ledger, accrual_log=...)`) and every imprint auto-snapshots the
 alignment of every piece it affected — the new piece, each parent that gained a
 descendant, and every piece it corroborates — so the climb is recorded as the
-corpus grows, no manual step needed.
+corpus grows, no manual step needed. The published [`MANIFEST.md`](MANIFEST.md)
+carries an `align` column (`value/influence`) so the evidence record shows each
+piece's accrued standing — shown, never enforced.
 
 ### Truth as completeness — closer to 1, never 1
 

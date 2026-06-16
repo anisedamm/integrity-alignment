@@ -378,6 +378,22 @@ step - the temporal truth of `alignment = purpose x truth` captured automaticall
 still descriptive and still neutral (it observes the accrual, it does not cause
 it).
 
+## Step 20 — Accrued standing in the published record
+
+The manifest is the artifact used as evidence, so it should show not just that a
+piece exists but how it has *settled* in the corpus. Each row now carries an
+`align` column - `value/influence`, where `value = purpose x truth` and
+`influence` is the count of downstream pieces that build on it. Because alignment
+accrues, the published record reflects how the field has come to rest around each
+piece, and re-publishing later shows it climb.
+
+It stays honest in the same two ways everything here does: the value is labelled
+corpus-coherence (a proxy, not absolute truth), and it is **shown, never
+enforced** - the manifest reports standing, it does not rank or gate work. A
+self-authored piece with downstream-but-same-author derivations shows influence
+without truth (e.g. `0.00/2`), exactly as it should: building on your own work is
+influence, not independent corroboration.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

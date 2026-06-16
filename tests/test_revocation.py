@@ -98,3 +98,14 @@ def test_manifest_shows_standing(tmp_path):
     imp.retract(target_id="parent", author="anise.damm", reason="withdrawn")
     m = build_manifest(imp.ledger, generated_at="t")
     assert "retracted" in m and "tainted" in m
+
+
+def test_manifest_shows_accrued_alignment_column(tmp_path):
+    imp = _imp(tmp_path)
+    imp.imprint(text=TEXT, author="anise.damm", title="W", artifact_id="w")
+    imp.imprint(text=TEXT, author="other.author", title="W2", artifact_id="w2")  # corroborates w
+    m = build_manifest(imp.ledger, generated_at="t")
+    assert "| align |" in m              # the column exists
+    # w is corroborated by a distinct author -> non-zero alignment shown
+    w_row = next(line for line in m.splitlines() if "`w`" in line and "`w2`" not in line)
+    assert "0.50/0" in w_row or "0.50/" in w_row
