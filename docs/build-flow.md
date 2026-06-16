@@ -130,6 +130,27 @@ Decisions that mattered:
   build. One-time setup: `python -m authorship keygen`, then imprint with
   `--sign`.
 
+## Step 8 — Derivation: the affirmative half (protect expansion, don't hinder it)
+
+Integrity must say *yes* to legitimate new knowledge, not only *no* to misuse. A
+framework should be buildable on a framework. `Imprinter.derive` is that path: it
+imprints new work that declares cleared **parents**, so building-on is
+first-class.
+
+It enforces just enough to stop a derivation laundering away its origins, and no
+more (we do not hinder the science):
+- parents must be **named** — attribution is not optional;
+- parents must already be **in the ledger** — you cannot derive from un-cleared
+  inputs;
+- the lineage rides on the record, and the receipt's **novelty** reports how much
+  is genuinely new versus inherited — so a derivation is neither mistaken for
+  copying nor for pure origination.
+
+This closes the loop with the alignment work: L3 measures whether green still
+means integrity; the authorship ledger records *whose* integrity and *what it was
+built on*; and derivation lets that record grow without the growth costing
+attribution.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

@@ -162,6 +162,34 @@ def test_attribute_distinguishes_a_mirror_from_its_author(tmp_path):
     assert ans.lineage == ["framework"]       # reflecting this author-information
 
 
+def test_derive_builds_on_cleared_parents(tmp_path):
+    imp = _imprinter(tmp_path)
+    _seed(imp)                                  # imprints id "framework"
+    receipt = imp.derive(
+        text=PARAPHRASE + " and a genuinely new extension of the idea",
+        author="anise.damm", title="Extension", artifact_id="extension",
+        parents=["framework"],
+    )
+    assert receipt.record.parents == ["framework"]
+    assert receipt.record.kind == "derivation"
+    assert imp.ledger.verify().ok
+
+
+def test_derive_requires_parents(tmp_path):
+    imp = _imprinter(tmp_path)
+    _seed(imp)
+    with pytest.raises(ValueError):
+        imp.derive(text="x", author="a", title="t", artifact_id="t", parents=[])
+
+
+def test_derive_refuses_uncleared_parents(tmp_path):
+    imp = _imprinter(tmp_path)
+    _seed(imp)
+    with pytest.raises(ValueError):
+        imp.derive(text="x", author="a", title="t", artifact_id="t",
+                   parents=["does-not-exist"])
+
+
 def test_attribute_unrecognised_text_has_no_source(tmp_path):
     imp = _imprinter(tmp_path)
     _seed(imp)

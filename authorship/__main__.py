@@ -87,6 +87,23 @@ def cmd_imprint(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_derive(args: argparse.Namespace) -> int:
+    imprinter = Imprinter(Ledger(args.ledger))
+    artifact_id = args.id or Path(args.file).stem
+    receipt = imprinter.derive(
+        text=_read(args.file),
+        author=args.author,
+        title=args.title or artifact_id,
+        artifact_id=artifact_id,
+        parents=_parents(args.parents),
+        source=args.source,
+        source_actor=args.actor,
+        signer=_signer(args),
+    )
+    print(receipt.summary)
+    return 0
+
+
 def cmd_attribute(args: argparse.Namespace) -> int:
     imprinter = Imprinter(Ledger(args.ledger))
     print(imprinter.attribute(_read(args.file)).report)
@@ -166,6 +183,18 @@ def build_parser() -> argparse.ArgumentParser:
     rc.add_argument("--threshold", type=float, default=RECOGNITION_THRESHOLD)
     rc.add_argument("-v", "--verbose", action="store_true")
     rc.set_defaults(func=cmd_recognise)
+
+    dv = sub.add_parser("derive", help="imprint new work built on cleared parents")
+    dv.add_argument("file")
+    dv.add_argument("--author", required=True)
+    dv.add_argument("--title")
+    dv.add_argument("--id")
+    dv.add_argument("--parents", required=True, help="comma-separated parent ids (required)")
+    dv.add_argument("--source", default="collaboration")
+    dv.add_argument("--actor")
+    dv.add_argument("--sign", action="store_true")
+    dv.add_argument("--key")
+    dv.set_defaults(func=cmd_derive)
 
     at = sub.add_parser("attribute", help="where from / who is the source / is it new")
     at.add_argument("file")

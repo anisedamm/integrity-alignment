@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from .ledger import AuthorshipRecord, Ledger
 from .novelty import NoveltyAssessment, assess_novelty
-from .provenance import SOURCE_AUTHOR, integrity_warnings
+from .provenance import SOURCE_AUTHOR, SOURCE_COLLABORATION, integrity_warnings
 from .recognise import RecognitionResult, Recogniser
 
 
@@ -128,6 +128,49 @@ class Imprinter:
             signer=signer,
         )
         return ImprintReceipt(record=record, novelty=novelty, warnings=warnings)
+
+    def derive(
+        self,
+        *,
+        text: str,
+        author: str,
+        title: str,
+        artifact_id: str,
+        parents: list[str],
+        source: str = SOURCE_COLLABORATION,
+        source_actor: str | None = None,
+        kind: str = "derivation",
+        signer=None,
+        recorded_at: str | None = None,
+    ) -> ImprintReceipt:
+        """Imprint NEW work built on already-cleared parents - the affirmative
+        half of integrity: protect expansion without hindering it.
+
+        Enforces the expansion rules so a derivation cannot launder away its
+        origins: parents must be named (attribution) and must already be in the
+        ledger (you cannot derive from un-cleared inputs). The lineage is carried
+        on the record, and the receipt's novelty tells you how much is genuinely
+        new versus inherited - so building on a framework is first-class, never
+        mistaken for either copying or pure origination.
+        """
+        if not parents:
+            raise ValueError("a derivation must name its parents (attribution)")
+        known = {r.id for r in self.ledger.records}
+        missing = [p for p in parents if p not in known]
+        if missing:
+            raise ValueError(f"cannot derive from un-imprinted parents: {missing}")
+        return self.imprint(
+            text=text,
+            author=author,
+            title=title,
+            artifact_id=artifact_id,
+            kind=kind,
+            source=source,
+            source_actor=source_actor,
+            parents=parents,
+            signer=signer,
+            recorded_at=recorded_at,
+        )
 
     def attribute(self, text: str) -> ProvenanceAnswer:
         """Answer where it came from, who the source is, and whether it's new."""
