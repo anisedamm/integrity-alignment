@@ -68,6 +68,8 @@ from .certificate import build_certificate, verify_certificate, CertVerification
 from .streams import stream_view, locate_in_streams, StreamView, StreamGauge
 from .intent import gauge_input, Gauge, NOISE_THRESHOLD
 from .lineage import lineage_trace, LineageTrace
+from .query import query_records
+from .federation import federate, FederationDiff, SharedItem
 from .transcript import (
     journey,
     journey_summary,
@@ -209,4 +211,9 @@ __all__ = [
     # lineage tracing (the thread of conclusions)
     "lineage_trace",
     "LineageTrace",
+    # query + federation
+    "query_records",
+    "federate",
+    "FederationDiff",
+    "SharedItem",
 ]

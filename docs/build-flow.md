@@ -651,6 +651,27 @@ The suite grew 187 -> 198. The lesson is the project's own: a system that vouche
 for integrity has to be poked at its edges, and report cleanly when it cannot do
 what it was asked - never crash, never a false green.
 
+## Step 35 — Query and federation: navigating one record, and meeting another's
+
+Two capabilities for scale and for the open, multi-party world the framework was
+always meant for.
+
+**Query** (`find`): a growing record needs navigation. `query_records` filters by
+any combination of fields - author, source, kind, information type, element,
+license, signed-or-not - returning the matches. Read-only; it surfaces, it does
+not change.
+
+**Federation** (`federate`): the framework is a backing many people can keep, so
+two records must be able to meet. Given your ledger and another's, it finds the
+artifacts you **share** (same content), what is **unique** to each, and the
+load-bearing case - **contested** artifacts: the same content claimed by *different
+authors*, where priority decides "this was mine first". Priority is by each
+ledger's own `recorded_at`, a self-reported clock, so it is reported as a
+heuristic, not a verdict: a hard cross-party priority needs a shared external
+witness (both anchored to one public timeline). Federation surfaces the conflict
+and the claimed times; a human, or that anchor, settles it - the auditor stating
+exactly how far its evidence reaches and no further.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

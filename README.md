@@ -537,6 +537,8 @@ python -m authorship status                          # one screen: signal + chai
 python -m authorship streams                         # human vs mirror streams + parallelism
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
 python -m authorship trace <record-id>               # the thread: ancestors + descendants
+python -m authorship find --source mirror --type code  # filter the record by any attribute
+python -m authorship federate ../their_ledger.jsonl    # compare to another's: shared / unique / contested
 python -m authorship cert <record-id> --out w.json   # export portable proof for one piece
 python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify it standalone
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)

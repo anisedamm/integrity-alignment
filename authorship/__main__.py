@@ -35,6 +35,8 @@ from .accrual import history, snapshot, trend
 from .coherence import corpus_coherence
 from .intent import gauge_input, NOISE_THRESHOLD
 from .lineage import lineage_trace
+from .query import query_records
+from .federation import federate
 from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
@@ -376,6 +378,26 @@ def cmd_verify_cert(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+def cmd_find(args: argparse.Namespace) -> int:
+    recs = query_records(
+        Ledger(args.ledger), author=args.author, source=args.source, kind=args.kind,
+        info_type=args.type, element=args.element, license=args.license,
+        signed=(True if args.signed else (False if args.unsigned else None)),
+        id_contains=args.id_contains,
+    )
+    for r in recs:
+        sig = "signed" if r.author_signature else "-"
+        print(f"  {r.id}  [{r.kind}/{r.info_type or '?'}]  {r.source}  {r.author}  {sig}  {r.title}")
+    print(f"{len(recs)} match(es)")
+    return 0
+
+
+def cmd_federate(args: argparse.Namespace) -> int:
+    diff = federate(Ledger(args.ledger), Ledger(args.remote))
+    print(diff.summary)
+    return 1 if diff.contested else 0
+
+
 def cmd_trace(args: argparse.Namespace) -> int:
     print(lineage_trace(Ledger(args.ledger), args.record).summary)
     return 0
@@ -551,6 +573,22 @@ def build_parser() -> argparse.ArgumentParser:
     tr2 = sub.add_parser("trace", help="follow a record's thread: ancestors + descendants")
     tr2.add_argument("record")
     tr2.set_defaults(func=cmd_trace)
+
+    fd = sub.add_parser("find", help="filter records by author/source/kind/type/...")
+    fd.add_argument("--author")
+    fd.add_argument("--source")
+    fd.add_argument("--kind")
+    fd.add_argument("--type", help="information type (medium)")
+    fd.add_argument("--element")
+    fd.add_argument("--license")
+    fd.add_argument("--signed", action="store_true")
+    fd.add_argument("--unsigned", action="store_true")
+    fd.add_argument("--id-contains", dest="id_contains")
+    fd.set_defaults(func=cmd_find)
+
+    fe = sub.add_parser("federate", help="compare this ledger to another's (shared / contested)")
+    fe.add_argument("remote", help="path to the other party's ledger JSONL")
+    fe.set_defaults(func=cmd_federate)
 
     sm = sub.add_parser("streams", help="human vs mirror streams + their parallelism")
     sm.set_defaults(func=cmd_streams)
