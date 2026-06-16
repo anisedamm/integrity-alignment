@@ -55,6 +55,7 @@ from .signal import compute_signal, Signal
 from .alignment import compute_alignment, alignment_of, Alignment, CORROBORATION_TARGET
 from .accrual import snapshot, history, trend, measure, AccrualPoint
 from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
+from .coherence import corpus_coherence, CorpusCoherence
 from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
@@ -155,4 +156,7 @@ __all__ = [
     "load_frame",
     "held_record_ids",
     "TruthState",
+    # corpus coherence (emergent from the ledger's own threads)
+    "corpus_coherence",
+    "CorpusCoherence",
 ]

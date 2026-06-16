@@ -422,6 +422,26 @@ never asserted reached. Marginal becomes structural: a piece's contribution is h
 many coherent elements rest on it (remove `information-framework` and all four
 elements dangle - it carries 4). Still descriptive, still neutral.
 
+## Step 22 — Coherence that emerges from the record itself
+
+The frame in Step 17/21 is *authored* - a human draws the map of which pieces
+resolve which elements. `coherence.py` complements it by measuring coherence
+straight from the ledger, with **no frame to declare**: the threads emerge from the
+record itself - **lineage** (a derivation links to each parent it builds on) and
+**corroboration** (two pieces by *distinct* authors that overlap). Over that
+emergent graph of held pieces, corpus coherence is how much of the whole forms one
+connected web versus scattered islands - the universal-totality ideal being one
+fully-connected puzzle.
+
+It is honest in the way only an emergent measure can be: it reports what the record
+*actually* connects, not what we wish it did. On this very repo it reads 0.75 - the
+README is an island, because it carries no lineage or independent corroboration to
+the other pieces. That is not a flaw to paper over; it is the measure telling the
+truth about the structure of the record. An island is not wrong, only not yet woven
+in. Two coherence views now stand side by side: `truth` (against an authored frame)
+and `coherence` (emergent from the corpus), and they are honest precisely where
+they disagree.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

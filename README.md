@@ -405,6 +405,20 @@ have *hangs together*; that picture is always a fragment of the universal
 totality, which the framework approaches by weaving in more correct threads,
 never asserts it has reached.
 
+There are two coherence views. `truth` measures it against an *authored* frame;
+**`coherence`** measures it straight from the ledger, with no frame — the threads
+**emerge** from the record (lineage of derivations + independent corroboration by
+overlap), and it reports how much of the whole forms one connected web vs islands:
+
+```
+$ python -m authorship coherence
+corpus coherence = 0.75 (3/4 pieces in one web; 2 component(s) - the ideal is one puzzle)
+  islands (not yet woven in): ['information-readme']
+```
+
+The two are honest precisely where they disagree: an emergent island the authored
+frame happened to connect is the record telling the truth about its own structure.
+
 ### Neutrality — the auditor's stance
 
 The system **protects the integrity of current and future truth, but neither

@@ -30,6 +30,7 @@ from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
 from .alignment import alignment_of, compute_alignment
 from .accrual import history, snapshot, trend
+from .coherence import corpus_coherence
 from .truth import assess_truth, load_frame, marginal_contribution
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
@@ -237,6 +238,11 @@ def cmd_accrue(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_coherence(args: argparse.Namespace) -> int:
+    print(corpus_coherence(Ledger(args.ledger)).summary)
+    return 0
+
+
 def cmd_truth(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     frame = load_frame(args.frame)
@@ -397,7 +403,10 @@ def build_parser() -> argparse.ArgumentParser:
     ac.add_argument("--history", action="store_true", help="show the recorded series instead of snapshotting")
     ac.set_defaults(func=cmd_accrue)
 
-    tr = sub.add_parser("truth", help="truth as completeness of an authored frame (closer to 1?)")
+    co = sub.add_parser("coherence", help="corpus coherence: how much hangs together as one web")
+    co.set_defaults(func=cmd_coherence)
+
+    tr = sub.add_parser("truth", help="truth as coherence of an authored frame")
     tr.add_argument("--frame", default="truth_frame.json")
     tr.add_argument("--marginal", help="record id: how much closer to 1 this piece gets us")
     tr.set_defaults(func=cmd_truth)
