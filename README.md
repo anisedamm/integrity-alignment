@@ -239,9 +239,14 @@ print(result.verdict)                  # VERBATIM / RECOGNISED (proxy) / UNRECOG
 Same idea from the command line (defaults to `authorship_ledger.jsonl`):
 
 ```bash
-python -m authorship register framework.md --author "anise.damm" --title "My framework"
-python -m authorship recognise suspect.md -v     # exit 0 if recognised, 1 if not
-python -m authorship verify                       # prove the chain is intact
+python -m authorship keygen                        # one-time: your signing identity
+python -m authorship imprint framework.md --author "anise.damm" --title "My framework" --license CC-BY --sign
+python -m authorship derive built-on-it.md --author "anise.damm" --title "Extension" --parents framework
+python -m authorship attribute suspect.md          # where from / who / new? / still trustworthy?
+python -m authorship retract framework --author "anise.damm" --reason "superseded"
+python -m authorship resweep                        # what is retracted or lineage-tainted
+python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
+python -m authorship audit                          # one call: chain + signatures + standing + manifest
 ```
 
 **On timestamps (read this).** The hash chain proves the *relative order and

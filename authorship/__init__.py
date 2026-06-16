@@ -41,6 +41,7 @@ from .novelty import (
 from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
 from .manifest import build_manifest, write_manifest
 from .revocation import resweep, retracted_ids, ResweepReport, RETRACTION_KIND
+from .audit import audit_ledger, LedgerAudit
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
     compose_license,
@@ -87,6 +88,9 @@ __all__ = [
     "retracted_ids",
     "ResweepReport",
     "RETRACTION_KIND",
+    # one-call audit
+    "audit_ledger",
+    "LedgerAudit",
     # publication
     "build_manifest",
     "write_manifest",

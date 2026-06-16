@@ -28,6 +28,7 @@ from pathlib import Path
 from .imprint import Imprinter
 from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
+from .audit import audit_ledger
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import resweep
@@ -158,6 +159,16 @@ def cmd_resweep(args: argparse.Namespace) -> int:
     return 0 if report.clean else 1
 
 
+def cmd_audit(args: argparse.Namespace) -> int:
+    expected = Signer.load(args.key).public_key_hex if args.key else args.pubkey
+    manifest = args.manifest if Path(args.manifest).exists() else None
+    report = audit_ledger(
+        Ledger(args.ledger), manifest_path=manifest, expected_public_key=expected
+    )
+    print(report.summary)
+    return 0 if report.ok else 1
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     expected = None
@@ -240,6 +251,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     rs = sub.add_parser("resweep", help="show retracted + lineage-tainted records")
     rs.set_defaults(func=cmd_resweep)
+
+    au = sub.add_parser("audit", help="one-call: chain + signatures + standing + manifest")
+    au.add_argument("--manifest", default="MANIFEST.md")
+    au.add_argument("--key", help="pin signatures to the identity in this key file")
+    au.add_argument("--pubkey", help="pin signatures to this public key (hex)")
+    au.set_defaults(func=cmd_audit)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")

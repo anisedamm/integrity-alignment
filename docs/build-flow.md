@@ -209,6 +209,22 @@ Also expanded: the published manifest now states **standing** (what is retracted
 or tainted), so a defensive-publication record never silently shows withdrawn
 work as current.
 
+## Step 12 — One-call audit: don't let a check be forgotten
+
+The system had grown several independent guarantees - chain intact, signatures
+valid, nothing trustworthy retracted, manifest matches the ledger - each its own
+command. A guarantee you have to remember to run is a guarantee you will
+eventually skip, and a skipped check is its own false green. `audit_ledger`
+(CLI: `audit`) composes them into one report and one exit status.
+
+It also adds a guarantee the parts could not give: **manifest freshness**. If the
+ledger grew since `MANIFEST.md` was written, the published record no longer
+matches the private one - their head hashes differ - and the audit says so. A
+defensive-publication record cannot quietly fall behind what it attests. A
+retraction on file is reported as *standing*, not as a failure: withdrawing your
+own work is legitimate; only a broken chain, a bad signature, or a stale manifest
+fail the audit.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced
