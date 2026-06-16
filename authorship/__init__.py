@@ -42,6 +42,13 @@ from .imprint import Imprinter, ImprintReceipt, ProvenanceAnswer
 from .manifest import build_manifest, write_manifest
 from .revocation import resweep, retracted_ids, ResweepReport, RETRACTION_KIND
 from .audit import audit_ledger, LedgerAudit
+from .anchors import (
+    verify_anchor,
+    verify_ledger_anchors,
+    parse_anchor,
+    git_head,
+    AnchorStatus,
+)
 from .signing import Signer, verify_signature, SIG_ALG
 from .licenses import (
     compose_license,
@@ -104,4 +111,10 @@ __all__ = [
     "is_known",
     "at_least_as_restrictive",
     "SHARE_ALIKE",
+    # external anchors (verifiable real-world time)
+    "verify_anchor",
+    "verify_ledger_anchors",
+    "parse_anchor",
+    "git_head",
+    "AnchorStatus",
 ]

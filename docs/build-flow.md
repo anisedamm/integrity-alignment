@@ -225,6 +225,26 @@ retraction on file is reported as *standing*, not as a failure: withdrawing your
 own work is legitimate; only a broken chain, a bad signature, or a stale manifest
 fail the audit.
 
+## Step 13 — Verifiable anchors: the timestamp made checkable
+
+`external_anchor` was a string nothing checked. `anchors.py` verifies it. The one
+witness available in any checkout is a **git commit**: a record that references
+commit C was created no earlier than C, so C's commit date is a provable
+lower-bound on the record's age - and once the ledger is pushed, the commit that
+*contains* a record bounds it from above (it existed by then). Both dates are
+GitHub's, not the author's, which is what makes the priority claim real to a third
+party. `python -m authorship anchor` resolves every record's anchor and prints the
+witnessed date.
+
+OpenTimestamps would be the stronger anchor (Bitcoin-attested, no trusted
+server), but its calendars were unreachable from the build environment - so
+rather than ship untested network crypto, the interface is left pluggable on the
+anchor scheme (`git:` / `ots:` / `tsa:` / URL) and any scheme without a reachable
+witness is reported **unverified**, never faked. An honest "not checked" beats a
+false green: the system's first rule, applied to its own proof of time. The git
+ref is validated as a hex sha before it is ever handed to git, so a crafted anchor
+cannot smuggle in a flag.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

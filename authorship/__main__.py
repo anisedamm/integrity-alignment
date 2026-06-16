@@ -28,6 +28,7 @@ from pathlib import Path
 from .imprint import Imprinter
 from .ledger import Ledger
 from .manifest import build_manifest, write_manifest
+from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
@@ -169,6 +170,21 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_anchor(args: argparse.Namespace) -> int:
+    statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
+    if not statuses:
+        print("no external anchors on file")
+        return 0
+    mark = {True: "✓", False: "✗", None: "?"}
+    bad = 0
+    for rid, s in statuses:
+        print(f"  {mark[s.resolved]} {rid}: {s.anchor}  ->  {s.timestamp or s.detail}")
+        if s.resolved is False:
+            bad += 1
+    print(f"{len(statuses)} anchor(s), {bad} broken")
+    return 1 if bad else 0
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     expected = None
@@ -257,6 +273,10 @@ def build_parser() -> argparse.ArgumentParser:
     au.add_argument("--key", help="pin signatures to the identity in this key file")
     au.add_argument("--pubkey", help="pin signatures to this public key (hex)")
     au.set_defaults(func=cmd_audit)
+
+    an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
+    an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
+    an.set_defaults(func=cmd_anchor)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")

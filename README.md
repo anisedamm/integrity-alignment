@@ -247,15 +247,20 @@ python -m authorship retract framework --author "anise.damm" --reason "supersede
 python -m authorship resweep                        # what is retracted or lineage-tainted
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
+python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 ```
 
 **On timestamps (read this).** The hash chain proves the *relative order and
 immutability* of entries — you cannot backdate one without rewriting the whole
 tail. It does **not**, alone, prove absolute wall-clock time; for that, anchor
-the chain to a witness whose clock you do not control (commit the ledger to git,
-or attach an RFC-3161 / OpenTimestamps token via `external_anchor`).
-`created_claimed` is the author's unverified assertion; `recorded_at` is what
-the chain attests. The design reasoning is in
+the chain to a witness whose clock you do not control. Each record's
+`external_anchor` is **verifiable**: `python -m authorship anchor` resolves a
+`git:<sha>` anchor against the repo and reports the commit's date — a witnessed
+lower bound on the record's age, and (once pushed) GitHub's clock, not yours.
+RFC-3161 / OpenTimestamps anchors drop into the same `anchors.verify_anchor`
+interface; where no such service is reachable they are reported as *unverified*,
+never faked. `created_claimed` is the author's unverified assertion; `recorded_at`
+is what the chain attests. The design reasoning is in
 [`docs/authorship-flow.md`](docs/authorship-flow.md); the step-by-step build
 journal — a living document, imprinted alongside the code — is in
 [`docs/build-flow.md`](docs/build-flow.md).
