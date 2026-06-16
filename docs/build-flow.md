@@ -442,6 +442,15 @@ in. Two coherence views now stand side by side: `truth` (against an authored fra
 and `coherence` (emergent from the corpus), and they are honest precisely where
 they disagree.
 
+## Step 23 — Structural health in the evidence record
+
+The manifest already showed each piece's accrued standing (`align`); it now also
+shows the *whole web's* health in its header: corpus coherence, how many pieces sit
+in one web, the component count, and any islands. So the published evidence record
+answers, at a glance, not just "is each piece sound and attributed?" but "does the
+body of work hang together as one puzzle, and what is not yet woven in?" - shown,
+never enforced, like every other standing the manifest reports.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

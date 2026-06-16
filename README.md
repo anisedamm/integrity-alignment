@@ -418,6 +418,9 @@ corpus coherence = 0.75 (3/4 pieces in one web; 2 component(s) - the ideal is on
 
 The two are honest precisely where they disagree: an emergent island the authored
 frame happened to connect is the record telling the truth about its own structure.
+The published [`MANIFEST.md`](MANIFEST.md) carries the corpus-coherence line in its
+header, so the evidence record shows the whole web's structural health (and any
+islands) at a glance.
 
 ### Neutrality — the auditor's stance
 

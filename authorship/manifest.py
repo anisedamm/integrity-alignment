@@ -26,6 +26,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from .alignment import alignment_of
+from .coherence import corpus_coherence
 from .ledger import GENESIS_HASH, Ledger, RETRACTION_KIND
 from .revocation import resweep
 
@@ -41,6 +42,7 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
     head = ledger.head_hash
     keys = sorted({r.public_key for r in ledger.records if r.public_key})
     sweep = resweep(ledger)
+    coh = corpus_coherence(ledger)
 
     lines = [
         "# Authorship manifest — defensive publication",
@@ -56,6 +58,9 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         f"- signatures: **{v.signed}/{len(ledger.records)}** "
         + ("valid" if v.signatures_ok else "**INVALID**"),
         f"- standing: **{'all active' if sweep.clean else sweep.summary}**",
+        f"- corpus coherence: **{coh.coherence:.2f}** "
+        f"({coh.largest_web}/{coh.pieces} in one web; {coh.components} component(s))"
+        + (f"; islands: {coh.isolated}" if coh.isolated else ""),
     ]
     if keys:
         lines.append("- signing public key(s) — verify against these:")

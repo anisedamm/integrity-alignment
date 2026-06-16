@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from authorship import Imprinter, Ledger, corpus_coherence
+from authorship import Imprinter, Ledger, build_manifest, corpus_coherence
 
 TEXT = "a foundational idea about proxies, integrity, and aligned threads of truth"
 
@@ -51,6 +51,17 @@ def test_retracted_piece_drops_out_of_the_web(tmp_path):
     assert corpus_coherence(imp.ledger).pieces == 2
     imp.retract(target_id="a", author="x", reason="withdrawn")
     assert corpus_coherence(imp.ledger).pieces == 1   # held set shrinks
+
+
+def test_manifest_reports_corpus_coherence(tmp_path):
+    imp = _imp(tmp_path)
+    imp.imprint(text=TEXT, author="x", title="A", artifact_id="a")
+    imp.derive(text=TEXT + " more", author="x", title="B", artifact_id="b", parents=["a"])
+    imp.imprint(text="an unrelated island about lighthouses and gulls at dawn",
+                author="x", title="Sep", artifact_id="sep")
+    m = build_manifest(imp.ledger, generated_at="t")
+    assert "corpus coherence" in m
+    assert "islands: ['sep']" in m
 
 
 def test_repo_corpus_coherence_is_honest():
