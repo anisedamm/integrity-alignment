@@ -65,9 +65,10 @@ def test_manifest_reports_corpus_coherence(tmp_path):
 
 
 def test_repo_corpus_coherence_is_honest():
-    # The README has no lineage to the others, so it reads as an island here.
+    # Five held pieces: concept-units is woven into the framework web by lineage,
+    # while the README has no lineage to the others, so it reads as an island here.
     ledger = Ledger(Path(__file__).resolve().parents[1] / "authorship_ledger.jsonl")
     c = corpus_coherence(ledger)
-    assert c.pieces == 4
+    assert c.pieces == 5
     assert "information-readme" in c.isolated
     assert 0.0 < c.coherence < 1.0
