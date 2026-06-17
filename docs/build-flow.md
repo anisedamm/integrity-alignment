@@ -694,6 +694,35 @@ This closes the loop the git anchor and federation both left open: drop the
 framework into an environment with network, run `ots-stamp`, and "this was mine
 first" - even across strangers - rests on a clock none of them owns.
 
+## Step 37 — An algebra of concept units (composition over a prerequisite order)
+
+The framework already had one *algebra* hiding in it: the license lattice, which
+composes parents' rights by taking a bound in a restrictiveness order. This step
+asks what else is shaped like that - and knowledge is. A concept does not stand
+free; it rests on the concepts it presupposes. Declare those prerequisite edges
+and concept units become a lattice you can compute with.
+
+The construction mirrors `licenses.py` deliberately. Identify a concept with its
+**prerequisite closure** (itself + everything it transitively requires); then the
+operations are exactly set union and intersection on those closed sets:
+**combine** (join - the union of what two concepts rest on), **common** (meet -
+their shared foundation), **precedes** (the order - closure containment). Closed
+sets are closed under both union and intersection, so it is a genuine bounded
+distributive lattice; `Concept` exposes `|`, `&`, `<=` so it reads like the
+algebra it is, and the laws (commutativity, associativity, idempotence,
+absorption, the order↔ops bridge) are tested, not assumed.
+
+Two choices keep it honest, both inherited from the spine. First, the operations
+are exact proofs *about the structure*, but the structure is an **authored map** -
+`concept_units.json`, seeded with elementary algebra - so it carries its
+provenance and is a proxy for the subject, not the subject itself. Second, a
+malformed order is **surfaced, never resolved**: a prerequisite cycle or a
+dangling edge leaves the order undefined, so `validate_units` reports it and
+`ConceptAlgebra` refuses to build - the same move as two conflicting copyleft
+terms surfacing rather than being silently picked. The derived learning order is
+descriptive, never a gate: it guards the structure, it does not walk the path for
+you.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

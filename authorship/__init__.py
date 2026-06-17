@@ -89,6 +89,14 @@ from .licenses import (
     at_least_as_restrictive,
     SHARE_ALIKE,
 )
+from .algebra import (
+    ConceptUnit,
+    Concept,
+    ConceptAlgebra,
+    load_units,
+    from_mapping,
+    validate_units,
+)
 
 __all__ = [
     # fingerprinting
@@ -146,6 +154,13 @@ __all__ = [
     "is_known",
     "at_least_as_restrictive",
     "SHARE_ALIKE",
+    # an algebra of concept units (composition over a prerequisite lattice)
+    "ConceptUnit",
+    "Concept",
+    "ConceptAlgebra",
+    "load_units",
+    "from_mapping",
+    "validate_units",
     # external anchors (verifiable real-world time)
     "verify_anchor",
     "verify_ledger_anchors",

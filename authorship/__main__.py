@@ -42,6 +42,7 @@ from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
 from .truth import assess_truth, load_frame, marginal_contribution
+from .algebra import load_units, validate_units
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
 from .certificate import build_certificate, verify_certificate
@@ -318,6 +319,69 @@ def cmd_truth(args: argparse.Namespace) -> int:
         return 0
     print(assess_truth(ledger, frame).summary)
     return 0
+
+
+def _need_ids(ids: list[str], n: int, op: str) -> None:
+    if len(ids) < n:
+        raise ValueError(f"`concept {op}` needs at least {n} unit id(s); got {len(ids)}")
+
+
+def cmd_concept(args: argparse.Namespace) -> int:
+    op, ids, path = args.op, args.ids, args.units_path
+
+    # `check` reads the raw map so it can REPORT a malformed order rather than
+    # refuse to build on it - surfacing cycles/dangling edges, never resolving them.
+    if op == "check":
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+        issues = validate_units(raw)
+        if issues:
+            print(f"concept map '{path}': the prerequisite order is NOT well-defined")
+            for i in issues:
+                print(f"  - {i}")
+            return 1
+        print(f"concept map '{path}': sound DAG - {len(raw.get('units', []))} unit(s), "
+              f"no cycles or dangling edges")
+        return 0
+
+    alg = load_units(path)   # raises a clean error on a malformed map (caught by main)
+
+    if op == "list":
+        for uid in alg.learning_order(list(alg.units)):     # in prerequisite order
+            u = alg.units[uid]
+            reqs = ", ".join(u.requires) if u.requires else "-"
+            print(f"  {uid:<20} {u.name}   <- {reqs}")
+        print(f"{len(alg.units)} unit(s) in domain '{alg.domain}'")
+        return 0
+    if op == "closure":
+        _need_ids(ids, 1, op)
+        c = alg.unit(ids[0])
+        print(f"closure of '{ids[0]}': {c.summary}")
+        print("  learn in order: " + " -> ".join(c.order))
+        return 0
+    if op == "combine":
+        _need_ids(ids, 1, op)
+        c = alg.combine(*ids)
+        print(f"combine {ids} (join - rests on the union of both): {c.summary}")
+        print(f"  headline concept(s): {c.tip}")
+        print("  learn in order: " + " -> ".join(c.order))
+        return 0
+    if op == "common":
+        _need_ids(ids, 2, op)
+        c = alg.common(*ids)
+        print(f"common {ids} (meet - the shared foundation): {c.summary}")
+        print(f"  rests on, in common, up to: {c.tip}")
+        return 0
+    if op == "order":
+        _need_ids(ids, 2, op)
+        a, b = ids[0], ids[1]
+        if alg.precedes(a, b):
+            print(f"'{a}' precedes '{b}': it is a prerequisite of it (learning '{b}' entails '{a}')")
+        elif alg.precedes(b, a):
+            print(f"'{b}' precedes '{a}': it is a prerequisite of it (learning '{a}' entails '{b}')")
+        else:
+            print(f"'{a}' and '{b}' are independent: neither is a prerequisite of the other")
+        return 0
+    raise ValueError(f"unknown concept operation: {op!r}")
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -654,6 +718,20 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--frame", default="truth_frame.json")
     tr.add_argument("--marginal", help="record id: how much closer to 1 this piece gets us")
     tr.set_defaults(func=cmd_truth)
+
+    cp = sub.add_parser(
+        "concept",
+        help="algebra of concept units: combine/common/order over a prerequisite map",
+    )
+    cp.add_argument(
+        "op",
+        choices=["list", "closure", "combine", "common", "order", "check"],
+        help="list | closure <u> | combine <u..> | common <u u..> | order <a b> | check",
+    )
+    cp.add_argument("ids", nargs="*", help="concept unit id(s) the operation acts on")
+    cp.add_argument("--units", dest="units_path", default="concept_units.json",
+                    help="path to the concept-unit map (the authored prerequisite order)")
+    cp.set_defaults(func=cmd_concept)
 
     vf = sub.add_parser("verify", help="check the chain is untampered and signatures valid")
     vf.add_argument("--key", help="pin signatures to the identity in this key file")
