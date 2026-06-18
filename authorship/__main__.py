@@ -45,6 +45,7 @@ from .truth import assess_truth, load_frame, marginal_contribution
 from .algebra import load_units, validate_units
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
+from .gates import run_gates
 from .certificate import build_certificate, verify_certificate
 from .config import Config
 from .init import bookkeep, init_environment
@@ -242,6 +243,23 @@ def cmd_audit(args: argparse.Namespace) -> int:
         Ledger(args.ledger), manifest_path=manifest, expected_public_key=expected
     )
     print(report.summary)
+    return 0 if report.ok else 1
+
+
+def cmd_gates(args: argparse.Namespace) -> int:
+    expected = Signer.load(args.key).public_key_hex if args.key else args.pubkey
+    manifest = args.manifest if Path(args.manifest).exists() else None
+    report = run_gates(
+        Ledger(args.ledger), repo=args.repo, manifest_path=manifest,
+        expected_public_key=expected,
+    )
+    print(report.summary)
+    if args.verbose:
+        print("\n  what each gate proves, and the gap it leaves:")
+        for g in report.results:
+            print(f"   [{g.id}] {g.status}")
+            print(f"     proves: {g.proves}")
+            print(f"     gap:    {g.gap}")
     return 0 if report.ok else 1
 
 
@@ -624,6 +642,15 @@ def build_parser() -> argparse.ArgumentParser:
     au.add_argument("--key", help="pin signatures to the identity in this key file")
     au.add_argument("--pubkey", help="pin signatures to this public key (hex)")
     au.set_defaults(func=cmd_audit)
+
+    gt = sub.add_parser("gates", help="the load-bearing integrity questions, one verdict each")
+    gt.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
+    gt.add_argument("--manifest", default="MANIFEST.md")
+    gt.add_argument("--key", help="pin signatures to the identity in this key file")
+    gt.add_argument("--pubkey", help="pin signatures to this public key (hex)")
+    gt.add_argument("-v", "--verbose", action="store_true",
+                    help="also print what each gate proves and the gap it leaves")
+    gt.set_defaults(func=cmd_gates)
 
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")

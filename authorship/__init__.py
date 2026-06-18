@@ -49,6 +49,7 @@ from .revocation import (
     CONTRADICTION_KIND,
 )
 from .audit import audit_ledger, LedgerAudit
+from .gates import run_gates, GateReport, GateResult
 from .anchors import (
     verify_anchor,
     verify_ledger_anchors,
@@ -141,6 +142,10 @@ __all__ = [
     # one-call audit
     "audit_ledger",
     "LedgerAudit",
+    # integrity question gates (the load-bearing questions, one verdict each)
+    "run_gates",
+    "GateReport",
+    "GateResult",
     # publication
     "build_manifest",
     "write_manifest",

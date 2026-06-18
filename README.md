@@ -22,8 +22,8 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **232 tests**; CI gates
-the repo on its own integrity (`selfcheck · audit · anchor · signal`).
+vendored RFC 8032 reference), so it adds no dependencies. **243 tests**; CI gates
+the repo on its own integrity (`selfcheck · audit · anchor · gates · signal`).
 
 ## Data/ML integrity pipeline
 
@@ -65,6 +65,7 @@ authorship/          # pure standard library; no dependencies
   manifest.py        # defensive-publication manifest
   anchors.py         # verifiable external time (git today; OTS/TSA pluggable)
   audit.py           # one call: chain + signatures + standing + manifest freshness
+  gates.py           # the load-bearing integrity questions, one verdict each (block vs advisory)
   config.py + init.py        # open, drop-in: author-stamp any environment + bookkeep
   selfcheck.py       # the framework verifies its OWN code (self_manifest.json)
   signal.py          # signal = alignment(integrity) x direction(truth)
@@ -72,7 +73,7 @@ authorship/          # pure standard library; no dependencies
   truth.py           # truth as completeness of an authored frame (closer to 1)
   algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
 authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
-tests/                # 232 tests across both frameworks
+tests/                # 243 tests across both frameworks
 ```
 
 ## Quickstart
@@ -395,6 +396,41 @@ tampering with the auditor is tamper-*evident* (committed, git-anchored, CI-gate
 even though — like every claim here — it bottoms out, honestly, in a human reading
 a diff.
 
+### The integrity questions, one gate at a time
+
+`signal` collapses the system to one bit and `audit` to three lines — neither
+shows *which* integrity question is failing, or what a green answer actually buys
+you. **`gates`** poses the load-bearing questions one at a time, each a named gate
+with its own verdict and — the spine made literal — what a pass **proves** and the
+**gap** it leaves:
+
+```
+$ python -m authorship gates
+== integrity question gates ==
+  ✓ gate     Is the record untampered?  -  chain intact across 5 record(s)
+  ✓ gate     Does every signature verify (and, if pinned, under the published key)?  -  0/5 record(s) signed; all present signatures verify
+  ✓ gate     Is the auditor's own code untampered?  -  self-check OK: framework code matches its recorded fingerprint
+  ✓ gate     Does every external anchor resolve to its witness?  -  5 anchor(s): 0 broken, 0 unverified-here
+  ✓ gate     Does every piece of work name its source?  -  5 work record(s); all name a source
+  ✓ gate     Does the public record still match the private one?  -  manifest head matches the ledger
+  ✓ advisory Is anything retracted or lineage-tainted?  -  all records active - no retractions on file
+  ✓ advisory Are there unresolved contradictions?  -  no open disputes
+  ✓ advisory Does every reflection (mirror / external) declare its lineage?  -  all reflections declare a lineage
+verdict: PASS - 6/6 blocking gate(s) hold
+```
+
+The gates split along the framework's own fault line. **Blocking** gates ask
+whether the backing is *sound* — chain, signatures, the auditor's own code,
+anchors, attribution, manifest freshness — exactly what `signal` and `audit`
+already enforce, decomposed so each is answerable on its own; a failed blocking
+gate fails CI, because a failsafe is trustworthy or it is not. **Advisory** gates
+ask *standing* questions whose honest answer may legitimately be "no" — is
+anything retracted, is a contradiction open, does every reflection name its
+lineage. A retraction is not a failure; it is the record telling the truth about
+itself, so these surface the gap and **never block** (the same neutrality rule the
+descriptive measures run on). `gates -v` prints the proof-and-gap behind every
+question, and `--pubkey`/`--key` pins identity exactly as `audit` does.
+
 ### alignment = purpose × truth (per piece of information)
 
 `signal` asks *is the backing itself trustworthy?* (a system-level verdict).
@@ -585,6 +621,7 @@ python -m authorship dispute claim-a claim-b --author "anise.damm" --reason "the
 python -m authorship resweep                        # what is retracted or lineage-tainted
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
+python -m authorship gates                          # the load-bearing integrity questions, one verdict each
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 python -m authorship ots-stamp                       # anchor the head to Bitcoin time (OpenTimestamps; needs network)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
