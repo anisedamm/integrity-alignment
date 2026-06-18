@@ -41,10 +41,12 @@ from .otstamp import stamp_head
 from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
-from .truth import assess_truth, load_frame, marginal_contribution
+from .truth import assess_truth, frontier, load_frame, marginal_contribution
 from .algebra import load_units, validate_units
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
+from .gates import run_gates
+from .questions import sort_questions
 from .certificate import build_certificate, verify_certificate
 from .config import Config
 from .init import bookkeep, init_environment
@@ -245,6 +247,36 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def cmd_gates(args: argparse.Namespace) -> int:
+    expected = Signer.load(args.key).public_key_hex if args.key else args.pubkey
+    manifest = args.manifest if Path(args.manifest).exists() else None
+    report = run_gates(
+        Ledger(args.ledger), repo=args.repo, manifest_path=manifest,
+        expected_public_key=expected,
+    )
+    print(report.summary)
+    if args.verbose:
+        print("\n  what each gate proves, and the gap it leaves:")
+        for g in report.results:
+            print(f"   [{g.id}] {g.status}")
+            print(f"     proves: {g.proves}")
+            print(f"     gap:    {g.gap}")
+    return 0 if report.ok else 1
+
+
+def cmd_questions(args: argparse.Namespace) -> int:
+    sort = sort_questions()
+    if args.signal:
+        for q in sort.signal:
+            print(q.line)
+    elif args.noise:
+        for q in sort.noise:
+            print(q.line)
+    else:
+        print(sort.summary)
+    return 0
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     report = init_environment(
         args.root, author=args.author, license=args.license,
@@ -296,7 +328,8 @@ def cmd_accrue(args: argparse.Namespace) -> int:
     point = snapshot(args.record, ledger, args.log)
     print(f"snapshot '{args.record}': alignment={point.value:.2f} "
           f"(purpose={point.purpose:.2f} x truth={point.truth:.2f}), "
-          f"influence={point.influence}, corroborators={point.corroborators or 'none'}")
+          f"influence={point.influence}, corroborators={point.corroborators or 'none'}"
+          + (f", mirror-expressed={point.expressed_by}" if point.expressed_by else ""))
     return 0
 
 
@@ -305,9 +338,36 @@ def cmd_coherence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _concept_frontier(units_path: str) -> None:
+    """Print the concept lattice's outer rim (leaf units by depth), if a map exists."""
+    if not Path(units_path).exists():
+        print(f"no concept map at {units_path}; skipping the concept frontier")
+        return
+    alg = load_units(units_path)
+    print(f"concepts — the furthest tips of '{alg.domain}', by depth (the lattice's edge):")
+    for uid, d in alg.frontier():
+        print(f"    [depth {d}] {uid:<20} {alg.units[uid].name}")
+    print("  note: the concept frontier is the outer rim of the authored prerequisite map.")
+
+
+def cmd_frontier(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    if Path(args.frame).exists():
+        print(frontier(ledger, load_frame(args.frame)).summary)
+        print()
+    else:
+        print(f"no truth frame at {args.frame}; skipping the picture frontier\n")
+    _concept_frontier(args.units)
+    return 0
+
+
 def cmd_truth(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     frame = load_frame(args.frame)
+    if args.frontier:
+        print(frontier(ledger, frame).summary)
+        print("  (run `python -m authorship frontier` for the concept-lattice edge too)")
+        return 0
     if args.marginal:
         delta = marginal_contribution(args.marginal, ledger, frame)
         rest = (
@@ -380,6 +440,20 @@ def cmd_concept(args: argparse.Namespace) -> int:
             print(f"'{b}' precedes '{a}': it is a prerequisite of it (learning '{a}' entails '{b}')")
         else:
             print(f"'{a}' and '{b}' are independent: neither is a prerequisite of the other")
+        return 0
+    if op == "depth":
+        # Place the IDEA on the prerequisite depth scale (never a person).
+        if not ids:
+            print(f"depth scale of '{alg.domain}' (rank = layers of prerequisites beneath):")
+            for uid, r in alg.ranked():
+                print(f"  {r:>2}  {uid:<20} {alg.units[uid].name}")
+            return 0
+        for uid in ids:
+            d = alg.depth(uid)
+            c = alg.unit(uid)
+            print(f"'{uid}' sits at depth {d} on the prerequisite scale "
+                  f"(rests on {len(c.units) - 1} unit(s) across {d} layer(s))")
+            print("  learn in order: " + " -> ".join(c.order))
         return 0
     raise ValueError(f"unknown concept operation: {op!r}")
 
@@ -625,6 +699,21 @@ def build_parser() -> argparse.ArgumentParser:
     au.add_argument("--pubkey", help="pin signatures to this public key (hex)")
     au.set_defaults(func=cmd_audit)
 
+    gt = sub.add_parser("gates", help="the load-bearing integrity questions, one verdict each")
+    gt.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
+    gt.add_argument("--manifest", default="MANIFEST.md")
+    gt.add_argument("--key", help="pin signatures to the identity in this key file")
+    gt.add_argument("--pubkey", help="pin signatures to this public key (hex)")
+    gt.add_argument("-v", "--verbose", action="store_true",
+                    help="also print what each gate proves and the gap it leaves")
+    gt.set_defaults(func=cmd_gates)
+
+    qn = sub.add_parser("questions",
+                        help="sort the integrity questions: signal (in-bounds) vs noise (out of bounds)")
+    qn.add_argument("--signal", action="store_true", help="only the in-bounds (signal) questions")
+    qn.add_argument("--noise", action="store_true", help="only the out-of-bounds (noise) questions")
+    qn.set_defaults(func=cmd_questions)
+
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
     an.set_defaults(func=cmd_anchor)
@@ -717,7 +806,18 @@ def build_parser() -> argparse.ArgumentParser:
     tr = sub.add_parser("truth", help="truth as coherence of an authored frame")
     tr.add_argument("--frame", default="truth_frame.json")
     tr.add_argument("--marginal", help="record id: how much closer to 1 this piece gets us")
+    tr.add_argument("--frontier", action="store_true",
+                    help="show the open edge: unplaced elements the coherent web reaches toward")
     tr.set_defaults(func=cmd_truth)
+
+    ft = sub.add_parser(
+        "frontier",
+        help="the open edge: unplaced picture elements + the concept lattice's tips",
+    )
+    ft.add_argument("--frame", default="truth_frame.json")
+    ft.add_argument("--units", default="concept_units.json",
+                    help="the concept-unit map whose outer rim (by depth) to show")
+    ft.set_defaults(func=cmd_frontier)
 
     cp = sub.add_parser(
         "concept",
@@ -725,8 +825,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cp.add_argument(
         "op",
-        choices=["list", "closure", "combine", "common", "order", "check"],
-        help="list | closure <u> | combine <u..> | common <u u..> | order <a b> | check",
+        choices=["list", "closure", "combine", "common", "order", "depth", "check"],
+        help="list | closure <u> | combine <u..> | common <u u..> | order <a b> | depth [u..] | check",
     )
     cp.add_argument("ids", nargs="*", help="concept unit id(s) the operation acts on")
     cp.add_argument("--units", dest="units_path", default="concept_units.json",

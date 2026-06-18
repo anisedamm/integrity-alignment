@@ -217,6 +217,94 @@ def assess_truth(
     )
 
 
+@dataclass
+class FrontierElement:
+    id: str
+    question: str
+    depth: int                 # longest requires-chain beneath it (thread of conclusions)
+    rests_on: list[str]        # its direct prerequisites
+    reachable: bool            # every prerequisite already coheres (the ground beneath holds)
+
+    @property
+    def line(self) -> str:
+        rests = ", ".join(self.rests_on) if self.rests_on else "nothing (a root question)"
+        return f"    [depth {self.depth}] {self.id} — {self.question}\n              rests on: {rests}"
+
+
+@dataclass
+class Frontier:
+    at_edge: list[FrontierElement] = field(default_factory=list)   # unplaced, ground beneath holds
+    beyond: list[FrontierElement] = field(default_factory=list)    # unplaced, a premise does not yet cohere
+
+    @property
+    def empty(self) -> bool:
+        return not self.at_edge and not self.beyond
+
+    @property
+    def summary(self) -> str:
+        if self.empty:
+            return ("frontier: the picture has no open edge in this frame "
+                    "(every mapped element is placed).")
+        lines = ["frontier — open questions the coherent web reaches toward "
+                 "(described, never counted against truth):"]
+        lines.append("  at the edge (ground beneath holds):")
+        lines += [e.line for e in self.at_edge] or ["    (none)"]
+        if self.beyond:
+            lines.append("  beyond (a prerequisite does not yet cohere):")
+            lines += [e.line for e in self.beyond]
+        lines.append("  note: the frontier is only as complete as the authored frame - "
+                     "the open edges mapped so far, never a claim to enumerate the unknown.")
+        return "\n".join(lines)
+
+
+def _element_depths(elements: dict) -> dict[str, int]:
+    """Longest `requires`-chain beneath each element (the thread of conclusions).
+    Roots are depth 0; unknown (dangling) requirements are ignored; a back-edge in a
+    malformed cyclic frame is broken rather than looped."""
+    memo: dict[str, int] = {}
+
+    def depth(eid: str, visiting: frozenset) -> int:
+        if eid in memo:
+            return memo[eid]
+        if eid in visiting:            # a cycle in an authored frame: do not loop
+            return 0
+        reqs = [r for r in elements[eid].get("requires", []) if r in elements]
+        d = 0 if not reqs else 1 + max(depth(r, visiting | {eid}) for r in reqs)
+        memo[eid] = d
+        return d
+
+    return {eid: depth(eid, frozenset()) for eid in elements}
+
+
+def frontier(ledger: Ledger, frame: dict) -> Frontier:
+    """Describe the open edge of the assembled picture: frame elements with no held
+    resolver, split into those the coherent web already reaches (`at_edge`) and those
+    still resting on un-cohered ground (`beyond`). Descriptive - it names what
+    `assess_truth` rightly drops (an unplaced element is not a gap), and never changes
+    the truth measure."""
+    elements = {e["id"]: e for e in frame.get("elements", [])}
+    held = held_record_ids(ledger)
+    coherent = set(assess_truth(ledger, frame).coherent)
+    depths = _element_depths(elements)
+
+    at_edge: list[FrontierElement] = []
+    beyond: list[FrontierElement] = []
+    for eid, e in elements.items():
+        if any(rid in held for rid in e.get("resolved_by", [])):
+            continue                   # already placed - in the picture, not on its edge
+        reqs = list(e.get("requires", []))
+        reachable = all(r in coherent for r in reqs)
+        fe = FrontierElement(
+            id=eid, question=e.get("question", eid), depth=depths.get(eid, 0),
+            rests_on=reqs, reachable=reachable,
+        )
+        (at_edge if reachable else beyond).append(fe)
+
+    at_edge.sort(key=lambda f: (f.depth, f.id))
+    beyond.sort(key=lambda f: (f.depth, f.id))
+    return Frontier(at_edge=at_edge, beyond=beyond)
+
+
 def marginal_contribution(record_id: str, ledger: Ledger, frame: dict) -> int:
     """How many coherent elements of the picture this piece is responsible for.
 

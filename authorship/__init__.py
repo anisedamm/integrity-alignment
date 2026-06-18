@@ -49,6 +49,8 @@ from .revocation import (
     CONTRADICTION_KIND,
 )
 from .audit import audit_ledger, LedgerAudit
+from .gates import run_gates, GateReport, GateResult
+from .questions import sort_questions, QuestionSort, Question, QUESTIONS, SIGNAL, NOISE
 from .anchors import (
     verify_anchor,
     verify_ledger_anchors,
@@ -59,9 +61,26 @@ from .anchors import (
 from .config import Config
 from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
 from .signal import compute_signal, Signal
-from .alignment import compute_alignment, alignment_of, Alignment, CORROBORATION_TARGET
+from .alignment import (
+    compute_alignment,
+    alignment_of,
+    corroboration_strength,
+    Alignment,
+    CORROBORATION_TARGET,
+    TRUTH_EXISTS_FLOOR,
+)
+from .provenance import corroboration_voice
 from .accrual import snapshot, history, trend, measure, AccrualPoint
-from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
+from .truth import (
+    assess_truth,
+    marginal_contribution,
+    frontier,
+    load_frame,
+    held_record_ids,
+    TruthState,
+    Frontier,
+    FrontierElement,
+)
 from .coherence import corpus_coherence, CorpusCoherence
 from .mediatype import detect_info_type, KNOWN_INFO_TYPES
 from .certificate import build_certificate, verify_certificate, CertVerification, CERT_FORMAT
@@ -141,6 +160,17 @@ __all__ = [
     # one-call audit
     "audit_ledger",
     "LedgerAudit",
+    # integrity question gates (the load-bearing questions, one verdict each)
+    "run_gates",
+    "GateReport",
+    "GateResult",
+    # sorting the integrity questions themselves: signal (in-bounds) vs noise
+    "sort_questions",
+    "QuestionSort",
+    "Question",
+    "QUESTIONS",
+    "SIGNAL",
+    "NOISE",
     # publication
     "build_manifest",
     "write_manifest",
@@ -184,8 +214,11 @@ __all__ = [
     # alignment = purpose x truth (per-information, descriptive)
     "compute_alignment",
     "alignment_of",
+    "corroboration_strength",
+    "corroboration_voice",
     "Alignment",
     "CORROBORATION_TARGET",
+    "TRUTH_EXISTS_FLOOR",
     # accrual (alignment rises as the corpus corroborates a piece)
     "snapshot",
     "history",
@@ -195,9 +228,12 @@ __all__ = [
     # truth as completeness (the puzzle: how close to 1)
     "assess_truth",
     "marginal_contribution",
+    "frontier",
     "load_frame",
     "held_record_ids",
     "TruthState",
+    "Frontier",
+    "FrontierElement",
     # corpus coherence (emergent from the ledger's own threads)
     "corpus_coherence",
     "CorpusCoherence",

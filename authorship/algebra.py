@@ -279,6 +279,41 @@ class ConceptAlgebra:
         required = {r for u in self.units.values() for r in u.requires}
         return sorted(uid for uid in self.units if uid not in required)
 
+    def depth(self, unit_id: str) -> int:
+        """Where `unit_id` sits on the prerequisite **depth scale**: the length of
+        the longest chain of prerequisites beneath it. A root is depth 0; a unit
+        resting only on roots is depth 1; and so on. This is the *height* of its
+        foundation - how many layers deep it goes - as distinct from the *size* of
+        its closure (the total groundwork). It places the **idea** on the scale,
+        never a person; descriptive, never a gate."""
+        if unit_id not in self.units:
+            raise KeyError(f"unknown concept unit: {unit_id!r}")
+        rank: dict[str, int] = {}
+        for uid in self.learning_order([unit_id]):     # prerequisites before dependants
+            reqs = self.units[uid].requires
+            rank[uid] = 1 + max((rank[r] for r in reqs), default=-1)
+        return rank[unit_id]
+
+    def ranked(self) -> list[tuple[str, int]]:
+        """Every unit with its depth, ascending - the whole depth scale, from the
+        roots (where the subject starts) out to its deepest tips. Ties broken by
+        id, so the scale is deterministic."""
+        rank: dict[str, int] = {}
+        for uid in self.learning_order(list(self.units)):
+            reqs = self.units[uid].requires
+            rank[uid] = 1 + max((rank[r] for r in reqs), default=-1)
+        return sorted(rank.items(), key=lambda kv: (kv[1], kv[0]))
+
+    def frontier(self) -> list[tuple[str, int]]:
+        """The tips of the mapped subject: leaf units (nothing requires them) with
+        their depth, deepest first. The **edge of the prerequisite lattice** - where
+        the authored map currently ends. Complements `ranked` (the whole scale) by
+        isolating its outer rim. Descriptive, never a gate."""
+        return sorted(
+            ((uid, self.depth(uid)) for uid in self.leaves()),
+            key=lambda kv: (-kv[1], kv[0]),
+        )
+
     def learning_order(self, unit_ids) -> list[str]:
         """A topological order of the closure of `unit_ids` (Kahn; ids break
         ties, so the order is deterministic). Descriptive: one sound sequence to

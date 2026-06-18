@@ -76,3 +76,36 @@ def integrity_warnings(
             f"unattributed"
         )
     return warnings
+
+
+def corroboration_voice(
+    source: str, author: str, source_actor: str | None
+) -> tuple[str, tuple[str, str]]:
+    """How a corroborating record counts toward a piece's truth.
+
+    Returns ``(kind, key)``:
+
+      * ``kind == "solidify"`` - an **independent voice** that solidifies truth.
+      * ``kind == "express"``  - a **pure mirror** reflecting the piece with aligned
+        integrity: it *expresses that truth exists* (a floor), but never solidifies it.
+
+    Voices collapse by their ``key`` so correlated origins are counted once:
+
+      * ``author`` / ``external`` -> a human voice, keyed by the author;
+      * ``collaboration``         -> human-directed but model-drafted: a solidifying
+        voice. When a drafting model is named (``source_actor``) it is keyed by that
+        model, so two collaborations from the same model are one voice ("an
+        author-sourced record with a drafting model background"). With no model named
+        there is nothing to collapse, so it is keyed by its human author.
+      * ``mirror``                -> a pure reflection: it expresses truth, keyed by
+        the model so two outputs of one mirror are not two sources.
+
+    Independence here is an **attestation**, not a forensic finding - the same humility
+    the rest of the framework runs on. We discount what is *attested* as correlated
+    (same actor, mirror reflection); we cannot prove two human voices never coordinated.
+    """
+    if source == SOURCE_MIRROR:
+        return ("express", ("mirror", source_actor or "·"))
+    if source == SOURCE_COLLABORATION and source_actor:
+        return ("solidify", ("collab", source_actor))
+    return ("solidify", ("human", author))

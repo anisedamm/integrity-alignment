@@ -723,6 +723,88 @@ terms surfacing rather than being silently picked. The derived learning order is
 descriptive, never a gate: it guards the structure, it does not walk the path for
 you.
 
+## Step 38 — Integrity question gates (a verdict per question)
+
+`signal` had collapsed the whole system to one bit and `audit` to three lines;
+neither showed *which* integrity question was failing, or what a green answer
+actually bought. This step poses the load-bearing questions one at a time — each a
+named gate with its own verdict and, the spine made literal, what a pass **proves**
+and the **gap** it leaves.
+
+The split follows the framework's own fault line. **Blocking** gates ask whether the
+backing is sound (chain, signatures, the auditor's own code, anchors, attribution,
+manifest freshness) — exactly what `signal` and `audit` already enforce, decomposed
+so each is answerable on its own; a failed blocking gate fails CI, because a
+failsafe is trustworthy or it is not. **Advisory** gates ask standing questions
+whose honest answer may legitimately be "no" (a retraction, an open dispute, an
+ungrounded reflection); those surface the gap and never block — the neutrality rule
+the descriptive measures run on.
+
+## Step 39 — Sorting the integrity questions themselves: signal from noise
+
+Before a question can become a gate, the *question itself* must read as signal. So a
+set of candidate integrity questions was sorted the way `gauge` sorts an input — and
+*out of bounds* counts as noise too. The in-bounds ones each ground to a capability
+already present (what is it → observe + type; is it new → novelty; good/bad → gauge,
+read functionally; where on the timeline → the concept algebra; known/unknown →
+novelty + the held set; how connected → coherence + accrual).
+
+The out-of-bounds ones are **refused**, each naming the commitment answering it would
+break: the system does not read inner intent or instinct (purpose is measured, never
+intent — which no system can read), does not rank the worth of a person, does not
+ration access by merit, and does not model a person to steer them (a mirror reflects
+the author's information; it does not model the human). The refusals are recorded
+*with their reasons*, so the boundary is itself auditable.
+
+## Step 40 — Placing the idea on the depth scale
+
+One sorted-out question had a sound kernel: placing *a person* on a depth scale is
+out of bounds, but placing *an idea* is not — that is exactly what the prerequisite
+lattice already knows. So `depth` was added to the concept algebra: a unit's rank on
+the scale, the longest chain of prerequisites beneath it (roots at 0), distinct from
+its order in the learning sequence and from the size of its closure. `ranked` lays
+out the whole scale; `concept depth` reads it. An exact proof about the structure,
+over an authored map — and it places the idea, never the person.
+
+## Step 41 — Independence-aware corroboration (two mirrors are not two sources)
+
+A Goodhart hole sat at the centre of the truth metric: `truth` rose with distinct
+author *names*, so in a corpus that is increasingly model-produced, two outputs of
+one mirror — or a mirror echoing the very piece it reflects — counted as independent
+corroboration. Synthetic consensus could solidify truth.
+
+Truth now accrues only on independent **voices**, read on the provenance axis:
+humans (by author) and human-directed collaborations (keyed by their drafting model,
+so the same model collapses to one) **solidify** truth; a pure mirror reflecting a
+piece only **expresses that truth exists** — it lifts truth to a floor (the 0.2
+signal line) and adds influence, but never solidifies, and no amount of mirror
+agreement reaches 1. A contradiction still collapses truth to 0. Independence is an
+attestation (same actor, declared lineage), not a forensic finding — the same
+humility the whole system runs on.
+
+## Step 42 — The frontier: the open edge of the picture and the lattice
+
+The truth model deliberately drops an element with no held piece behind it ("not a
+gap counted against it"). `frontier` names what it drops, without changing the
+measure: the open questions the coherent web reaches toward. It reads two authored
+maps — the truth frame (unplaced elements split into those whose ground already
+coheres and those still resting on un-cohered ground, each by depth along the thread
+of conclusions) and the concept lattice (its furthest tips, by depth). Exposed as a
+standalone `frontier` and a `truth --frontier` flag. Descriptive, never a gate, and
+honest that it is only as complete as the authored maps.
+
+## Step 43 — The framework records its own evolution (and measures it)
+
+This journal entry is itself the ritual. Steps 38–42 are appended and the file
+re-imprinted (`kind: reasoning`, owned by the author, drafted by the mirror), so the
+reasoning behind the new capabilities is chained and timestamped alongside the code.
+And the truth frame is extended — `checks-become-gates`, `questions-sorted-signal-noise`,
+`idea-depth-scale`, `corroboration-stays-independent`, `the-open-edge`, each resolved
+by this journal — so the new work does not merely sit in the code but enters the
+**measured picture**: the assembled web grows, and `truth` / `frontier` now report
+the framework's own latest standing. The system documents its own growth under its
+own rules; the map stays authored, never fabricated.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

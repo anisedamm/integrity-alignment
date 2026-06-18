@@ -122,8 +122,9 @@ def build_manifest(ledger: Ledger, *, generated_at: str | None = None) -> str:
         "",
         "`align` is `value/influence` — `value = purpose x truth` (descriptive,",
         "corpus-coherence, not absolute truth) and `influence` is how many",
-        "downstream pieces build on it. Alignment accrues as distinct other authors",
-        "corroborate or derive from a piece; it is shown, never enforced.",
+        "downstream pieces build on it. Truth solidifies only on distinct independent",
+        "voices (outputs of one mirror collapse; a pure mirror reflecting a piece only",
+        "expresses that truth exists); it is shown, never enforced.",
     ]
     return "\n".join(lines) + "\n"
 

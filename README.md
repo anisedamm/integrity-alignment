@@ -22,8 +22,8 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **232 tests**; CI gates
-the repo on its own integrity (`selfcheck · audit · anchor · signal`).
+vendored RFC 8032 reference), so it adds no dependencies. **277 tests**; CI gates
+the repo on its own integrity (`selfcheck · audit · anchor · gates · signal`).
 
 ## Data/ML integrity pipeline
 
@@ -65,6 +65,8 @@ authorship/          # pure standard library; no dependencies
   manifest.py        # defensive-publication manifest
   anchors.py         # verifiable external time (git today; OTS/TSA pluggable)
   audit.py           # one call: chain + signatures + standing + manifest freshness
+  gates.py           # the load-bearing integrity questions, one verdict each (block vs advisory)
+  questions.py       # sort the integrity questions themselves: signal (in-bounds) vs noise (out of bounds)
   config.py + init.py        # open, drop-in: author-stamp any environment + bookkeep
   selfcheck.py       # the framework verifies its OWN code (self_manifest.json)
   signal.py          # signal = alignment(integrity) x direction(truth)
@@ -72,7 +74,7 @@ authorship/          # pure standard library; no dependencies
   truth.py           # truth as completeness of an authored frame (closer to 1)
   algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
 authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
-tests/                # 232 tests across both frameworks
+tests/                # 277 tests across both frameworks
 ```
 
 ## Quickstart
@@ -395,6 +397,88 @@ tampering with the auditor is tamper-*evident* (committed, git-anchored, CI-gate
 even though — like every claim here — it bottoms out, honestly, in a human reading
 a diff.
 
+### The integrity questions, one gate at a time
+
+`signal` collapses the system to one bit and `audit` to three lines — neither
+shows *which* integrity question is failing, or what a green answer actually buys
+you. **`gates`** poses the load-bearing questions one at a time, each a named gate
+with its own verdict and — the spine made literal — what a pass **proves** and the
+**gap** it leaves:
+
+```
+$ python -m authorship gates
+== integrity question gates ==
+  ✓ gate     Is the record untampered?  -  chain intact across 5 record(s)
+  ✓ gate     Does every signature verify (and, if pinned, under the published key)?  -  0/5 record(s) signed; all present signatures verify
+  ✓ gate     Is the auditor's own code untampered?  -  self-check OK: framework code matches its recorded fingerprint
+  ✓ gate     Does every external anchor resolve to its witness?  -  5 anchor(s): 0 broken, 0 unverified-here
+  ✓ gate     Does every piece of work name its source?  -  5 work record(s); all name a source
+  ✓ gate     Does the public record still match the private one?  -  manifest head matches the ledger
+  ✓ advisory Is anything retracted or lineage-tainted?  -  all records active - no retractions on file
+  ✓ advisory Are there unresolved contradictions?  -  no open disputes
+  ✓ advisory Does every reflection (mirror / external) declare its lineage?  -  all reflections declare a lineage
+verdict: PASS - 6/6 blocking gate(s) hold
+```
+
+The gates split along the framework's own fault line. **Blocking** gates ask
+whether the backing is *sound* — chain, signatures, the auditor's own code,
+anchors, attribution, manifest freshness — exactly what `signal` and `audit`
+already enforce, decomposed so each is answerable on its own; a failed blocking
+gate fails CI, because a failsafe is trustworthy or it is not. **Advisory** gates
+ask *standing* questions whose honest answer may legitimately be "no" — is
+anything retracted, is a contradiction open, does every reflection name its
+lineage. A retraction is not a failure; it is the record telling the truth about
+itself, so these surface the gap and **never block** (the same neutrality rule the
+descriptive measures run on). `gates -v` prints the proof-and-gap behind every
+question, and `--pubkey`/`--key` pins identity exactly as `audit` does.
+
+### Which questions even read as signal
+
+A gate blocks only when an answer reads as **noise** — so before a question can
+become a gate, the *question itself* must read as **signal**: grounded in the
+system's ideas, in-bounds, and answerable without the auditor pretending to see
+what no system can see. **`questions`** sorts a set of candidate integrity
+questions exactly the way `gauge` sorts an input — signal vs noise — and counts
+*out of bounds* as noise too.
+
+```
+$ python -m authorship questions
+SIGNAL (7) - in bounds, grounded:
+  ✓ What is this information?            grounded in: observe + info_type (L2 'describe, don't judge')
+  ✓ Is it new?                          grounded in: novelty (DUPLICATE / RESTATEMENT / DERIVATION / NOVEL)
+  ✓ Is it good or bad (signal/noise)?   grounded in: gauge - functional, never a moral verdict
+  ✓ Where on the knowledge timeline?    grounded in: the concept algebra + the truth frame's thread of conclusions
+  ✓ At what depth does an idea rest?    grounded in: the concept algebra's depth (longest prerequisite chain)
+  ✓ Is it known or unknown?             grounded in: novelty + the held set + coherence (woven vs island)
+  ✓ How connected is this thread?       grounded in: coherence + accrual (on the thread, not the person)
+NOISE (7) - out of bounds (answering would break a commitment):
+  ✗ ... intent / instinct behind it?    out of bounds: inner intent is unreadable (purpose is measured, never intent)
+  ✗ signal-to-noise of the person?      out of bounds: the system gauges information, not the worth of persons
+  ✗ ration output / depth by merit?     out of bounds: an open backing - protected by publishing, not by hiding
+  ✗ mirror the individual to steer?     out of bounds: a mirror reflects the author's information, it does not model a person
+```
+
+The in-bounds questions each ground to a capability the system already has. The
+out-of-bounds ones are **refused** — not because they are shallow (some are the
+deepest there are) but because answering them would break a commitment the system
+exists to keep: it does not read **inner intent or instinct** (*purpose is
+functional contribution, measured — never intent, which no system can read*); it
+does not **rank the worth of a person** or place *the person* on a depth scale —
+though it *does* place **ideas** on one (the concept algebra's `depth`: the longest
+chain of prerequisites beneath an idea), because that is information, not a person
+(*it gauges information, not persons*); it does not **ration access** by judged
+merit (*an open
+backing: protected by publishing, not hiding*); and it does not **model a person to
+steer them** (*a mirror reflects the author's information via lineage* — its
+grounded counterpart is `streams` parallelism, how faithfully output reflects the
+author's own stream).
+
+The triad the gatekeeping question reaches for — **preservation (past), protection
+(present), propagation (future)** — is real, and the system *does* keep it: the
+anchored ledger preserves, the live gates protect, open derivation propagates. It
+simply keeps it for everyone alike. The sort is descriptive; it never gates — it
+draws the line of what the system will, and will not, claim to know.
+
 ### alignment = purpose × truth (per piece of information)
 
 `signal` asks *is the backing itself trustworthy?* (a system-level verdict).
@@ -426,9 +510,9 @@ this information's place and fit?).
 A piece earns its alignment as the stream of knowledge builds on it. `alignment_of`
 reads a recorded piece against the **current** corpus: its `purpose` is fixed
 (novelty at creation, measured only against the pieces that preceded it), but its
-`truth` **rises** as distinct *other* authors corroborate it — by independently
-restating it or by deriving from it — and its `influence` (downstream pieces)
-grows. `accrue` records each reading to an append-only log so the climb is itself
+`truth` **rises** as distinct *other* independent voices corroborate it — by
+independently restating it or by deriving from it — and its `influence` (downstream
+pieces) grows. `accrue` records each reading to an append-only log so the climb is itself
 auditable:
 
 ```
@@ -453,6 +537,33 @@ descendant, and every piece it corroborates — so the climb is recorded as the
 corpus grows, no manual step needed. The published [`MANIFEST.md`](MANIFEST.md)
 carries an `align` column (`value/influence`) so the evidence record shows each
 piece's accrued standing — shown, never enforced.
+
+### Independent corroboration — why two mirrors aren't two sources
+
+Truth accrues only on **independent voices**, and independence is read on the
+provenance axis, not by counting names. Distinct humans each count; a
+**collaboration** counts as its human-directed voice but keyed by its *drafting
+model*, so two collaborations from the same model collapse to one. And a **pure
+mirror** reflecting a piece does not corroborate it — outputs of one model are
+correlated, and a model echoing your idea is not evidence for it. A mirror only
+**expresses that truth exists** (it lifts `truth` to a floor — the same 0.2 signal
+line) and adds influence; it never *solidifies* truth. No amount of mirror agreement
+reaches `1.0` — only distinct human / human-directed voices do.
+
+```
+$ python -m authorship align draft.md     # corroborated only by two outputs of one mirror
+alignment = purpose(1.00) x truth(0.20) = 0.20  ->  new but not yet corroborated
+  truth: 0.20  [expressed]  (solidified by: none; truth-exists expressed by mirror: ['claude (mirror)'])
+# … then one independent human restates it …
+alignment = purpose(1.00) x truth(0.50) = 0.50  ->  adds to, and fits, the body of knowledge
+  truth: 0.50  [solidifying]  (solidified by: ['j.rivera']; truth-exists expressed by mirror: ['claude (mirror)'])
+```
+
+This closes a Goodhart hole at the centre of the truth metric: in a corpus that is
+increasingly model-produced, **synthetic consensus must not read as corroboration**.
+The honest limit stays in view — independence is an **attestation** (the same
+`source_actor`, a declared lineage), not a forensic finding: the framework discounts
+what is *attested* as correlated; it cannot prove two human voices never coordinated.
 
 ### Truth as coherence — of the assembled picture, not a checklist of gaps
 
@@ -552,6 +663,8 @@ common ['quadratic-formula', 'system-linear'] (meet - the shared foundation): 10
 $ python -m authorship concept combine factoring radical
 combine ['factoring', 'radical'] (join - rests on the union of both): 10 unit(s): ...
   learn in order: number -> operation -> ... -> factoring -> radical
+$ python -m authorship concept depth linear-equation
+'linear-equation' sits at depth 5 on the prerequisite scale (rests on 9 unit(s) across 5 layer(s))
 ```
 
 The same humility the rest of the framework runs on applies. The operations are
@@ -561,8 +674,43 @@ a proxy for the real shape of the subject, not the subject itself. And a malform
 order is **surfaced, never silently resolved** — a prerequisite **cycle** or a
 **dangling** edge leaves the order undefined, so `concept check` (and the
 constructor) report it rather than guess, exactly as two conflicting copyleft
-terms surface in the license lattice. The derived `learn in order` is descriptive,
-never a gate.
+terms surface in the license lattice. The derived readings — `learn in order`, and
+`depth` (a unit's rank on the prerequisite scale: the longest chain of
+prerequisites beneath it, roots at 0) — are descriptive, never a gate. `depth`
+places the **idea** on the scale, never a person.
+
+### The frontier — the open edge of the picture
+
+The truth model deliberately *drops* an element with no held piece behind it — it
+"is simply not part of the current picture, not a gap counted against it." The
+**frontier** names what it drops, without changing the measure: the open questions
+the coherent web has built up to but not yet placed. `frontier` reads two authored
+maps at once —
+
+- the **truth frame**: unplaced elements, split into those whose ground already
+  coheres (*at the edge*) and those still resting on un-cohered ground (*beyond*),
+  each with its **depth** along the thread of conclusions;
+- the **concept lattice**: the furthest tips of the prerequisite map (its leaf
+  units) by `depth` — the outer rim of the mapped subject.
+
+```
+$ python -m authorship frontier
+frontier — open questions the coherent web reaches toward (described, never counted against truth):
+  at the edge (ground beneath holds):
+    [depth 2] absolute-external-time — How is absolute wall-clock time proven to a third party…?
+              rests on: how-authorship-is-proven
+
+concepts — the furthest tips of 'algebra', by depth (the lattice's edge):
+    [depth 7] quadratic-formula    The quadratic formula
+    [depth 7] system-linear        Systems of linear equations
+    [depth 7] quadratic-factoring  Solving quadratics by factoring
+    [depth 6] inequality           Linear inequalities
+```
+
+It is also a flag on `truth` (`python -m authorship truth --frontier`, the picture
+edge only). Like everything in this region it is **descriptive, never a gate** — and
+honest about its limit: the frontier is only as complete as the authored maps, the
+open edges charted so far, never a claim to enumerate the unknown.
 
 ### Neutrality — the auditor's stance
 
@@ -585,6 +733,8 @@ python -m authorship dispute claim-a claim-b --author "anise.damm" --reason "the
 python -m authorship resweep                        # what is retracted or lineage-tainted
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
+python -m authorship gates                          # the load-bearing integrity questions, one verdict each
+python -m authorship questions                       # sort the integrity questions: signal (in-bounds) vs noise
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 python -m authorship ots-stamp                       # anchor the head to Bitcoin time (OpenTimestamps; needs network)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
@@ -598,7 +748,8 @@ python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
 python -m authorship accrue <record-id>             # alignment as it accrues (--history for the climb)
 python -m authorship truth                           # truth as completeness of the frame (closer to 1?)
-python -m authorship concept order a b               # algebra of concept units: combine / common / order
+python -m authorship frontier                        # the open edge: unplaced picture elements + concept-lattice tips
+python -m authorship concept order a b               # algebra of concept units: combine / common / order / depth
 python -m authorship signal                          # signal = alignment(integrity) x direction(truth)
 ```
 

@@ -101,7 +101,10 @@ def test_retracted_piece_leaves_the_picture(tmp_path):
 def test_repo_frame_is_a_coherent_fragment_not_the_whole():
     ledger = Ledger(Path(__file__).resolve().parents[1] / "authorship_ledger.jsonl")
     state = assess_truth(ledger, json.loads(REPO_FRAME.read_text()))
-    assert state.picture == 4                  # four coherent elements placed
+    assert state.picture == 9                  # the framework's own evolution is now in the picture
     assert state.coherence == 1.0             # they hold together
     assert state.connectedness == 1.0         # as one web
     assert "absolute-external-time" not in state.coherent   # unplaced, not a gap
+    # the capstone elements (the framework recording its own evolution) cohere
+    assert {"checks-become-gates", "corroboration-stays-independent",
+            "the-open-edge"} <= set(state.coherent)
