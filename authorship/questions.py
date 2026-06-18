@@ -91,6 +91,11 @@ QUESTIONS: list[Question] = [
         "the concept algebra (prerequisite closure / learn-in-order) + the truth frame's thread of conclusions (requires) - where the idea rests in the progression",
     ),
     Question(
+        "At what depth does an idea rest - where does it sit on the prerequisite depth scale?",
+        SIGNAL,
+        "the concept algebra's depth (rank) - the longest chain of prerequisites beneath it; the idea's exact place on the scale, distinct from its order in the timeline",
+    ),
+    Question(
         "Is it known or unknown?",
         SIGNAL,
         "novelty + the held set (placed vs not-yet-placed) + coherence (woven into the web vs an island)",
@@ -128,9 +133,9 @@ QUESTIONS: list[Question] = [
         f"{OPEN_BACKING} - depth is not rationed by judged merit or engagement",
     ),
     Question(
-        "At what position of life and journey into this thread is the individual, and where on the depth scale are they?",
+        "At what position of life and journey into this thread is the individual themselves?",
         NOISE,
-        f"{NOT_PERSONS} - the system places information in the order (that is the question above), not persons on a worth/depth scale",
+        f"{NOT_PERSONS} - the system places *ideas* on the depth scale (the signal question above), never persons; a person's 'position of life' is not the auditor's to assign",
     ),
     Question(
         "How do I best mirror this individual for the pursuit of purpose and propagation of truth?",

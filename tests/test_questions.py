@@ -19,13 +19,20 @@ def test_sort_partitions_every_question():
     sort = sort_questions()
     assert len(sort.signal) + len(sort.noise) == len(QUESTIONS)
     assert {q.verdict for q in QUESTIONS} == {SIGNAL, NOISE}      # nothing left unclassified
-    assert len(sort.signal) == 6 and len(sort.noise) == 7
+    assert len(sort.signal) == 7 and len(sort.noise) == 7
+
+
+def test_placing_ideas_on_the_depth_scale_is_signal_placing_the_person_is_noise():
+    idea = _q("depth does an idea rest")
+    assert idea.verdict == SIGNAL and "depth" in idea.detail        # grounded in the concept algebra
+    person = _q("position of life and journey")
+    assert person.verdict == NOISE and "never persons" in person.detail
 
 
 def test_in_bounds_questions_are_signal_and_grounded():
     for sub in ("What is this information", "Is it new", "good or bad",
-                "knowledge-progression timeline", "known or unknown",
-                "interaction and connection"):
+                "knowledge-progression timeline", "depth does an idea rest",
+                "known or unknown", "interaction and connection"):
         q = _q(sub)
         assert q.verdict == SIGNAL, sub
         assert q.detail.strip(), f"{sub} must say what grounds it"
@@ -64,7 +71,7 @@ def test_cli_questions_prints_the_full_sort(capsys):
     rc = main(["questions"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "SIGNAL (6)" in out and "NOISE (7)" in out
+    assert "SIGNAL (7)" in out and "NOISE (7)" in out
     assert "integrity questions: signal vs noise" in out
 
 

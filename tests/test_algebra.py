@@ -148,6 +148,40 @@ def test_learning_order_respects_prerequisites():
             assert pos[req] < pos[uid]
 
 
+# --- depth: placing the IDEA on the prerequisite scale --------------------
+
+def test_depth_is_the_longest_prerequisite_chain():
+    alg = _alg()
+    assert alg.depth("a") == 0              # a root rests on nothing
+    assert alg.depth("b") == 1             # rests only on the root a
+    assert alg.depth("c") == 1
+    assert alg.depth("d") == 2             # a -> (b|c) -> d, the longest chain
+
+
+def test_ranked_is_the_whole_scale_ascending():
+    alg = _alg()
+    assert alg.ranked() == [("a", 0), ("b", 1), ("c", 1), ("d", 2)]
+
+
+def test_depth_distinguishes_height_from_closure_size():
+    # d rests on 3 units (a, b, c) but is only 2 layers deep - depth != size.
+    alg = _alg()
+    assert len(alg.unit("d").units) - 1 == 3
+    assert alg.depth("d") == 2
+
+
+def test_depth_of_an_unknown_unit_is_a_clean_keyerror():
+    with pytest.raises(KeyError):
+        _alg().depth("nope")
+
+
+def test_repo_dataset_depth_increases_along_the_chain():
+    alg = load_units(REPO_UNITS)
+    # solving linear equations rests deeper than a bare variable
+    assert alg.depth("linear-equation") > alg.depth("variable")
+    assert alg.depth(alg.roots()[0]) == 0          # any root sits at the base of the scale
+
+
 # --- discipline: a malformed map is surfaced, never silently resolved -----
 
 def test_validate_flags_a_dangling_edge():

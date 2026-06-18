@@ -22,7 +22,7 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **251 tests**; CI gates
+vendored RFC 8032 reference), so it adds no dependencies. **257 tests**; CI gates
 the repo on its own integrity (`selfcheck · audit · anchor · gates · signal`).
 
 ## Data/ML integrity pipeline
@@ -74,7 +74,7 @@ authorship/          # pure standard library; no dependencies
   truth.py           # truth as completeness of an authored frame (closer to 1)
   algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
 authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
-tests/                # 251 tests across both frameworks
+tests/                # 257 tests across both frameworks
 ```
 
 ## Quickstart
@@ -443,11 +443,12 @@ questions exactly the way `gauge` sorts an input — signal vs noise — and cou
 
 ```
 $ python -m authorship questions
-SIGNAL (6) - in bounds, grounded:
+SIGNAL (7) - in bounds, grounded:
   ✓ What is this information?            grounded in: observe + info_type (L2 'describe, don't judge')
   ✓ Is it new?                          grounded in: novelty (DUPLICATE / RESTATEMENT / DERIVATION / NOVEL)
   ✓ Is it good or bad (signal/noise)?   grounded in: gauge - functional, never a moral verdict
   ✓ Where on the knowledge timeline?    grounded in: the concept algebra + the truth frame's thread of conclusions
+  ✓ At what depth does an idea rest?    grounded in: the concept algebra's depth (longest prerequisite chain)
   ✓ Is it known or unknown?             grounded in: novelty + the held set + coherence (woven vs island)
   ✓ How connected is this thread?       grounded in: coherence + accrual (on the thread, not the person)
 NOISE (7) - out of bounds (answering would break a commitment):
@@ -462,8 +463,11 @@ out-of-bounds ones are **refused** — not because they are shallow (some are th
 deepest there are) but because answering them would break a commitment the system
 exists to keep: it does not read **inner intent or instinct** (*purpose is
 functional contribution, measured — never intent, which no system can read*); it
-does not **rank the worth of a person** or place them on a depth scale (*it gauges
-information, not persons*); it does not **ration access** by judged merit (*an open
+does not **rank the worth of a person** or place *the person* on a depth scale —
+though it *does* place **ideas** on one (the concept algebra's `depth`: the longest
+chain of prerequisites beneath an idea), because that is information, not a person
+(*it gauges information, not persons*); it does not **ration access** by judged
+merit (*an open
 backing: protected by publishing, not hiding*); and it does not **model a person to
 steer them** (*a mirror reflects the author's information via lineage* — its
 grounded counterpart is `streams` parallelism, how faithfully output reflects the
@@ -632,6 +636,8 @@ common ['quadratic-formula', 'system-linear'] (meet - the shared foundation): 10
 $ python -m authorship concept combine factoring radical
 combine ['factoring', 'radical'] (join - rests on the union of both): 10 unit(s): ...
   learn in order: number -> operation -> ... -> factoring -> radical
+$ python -m authorship concept depth linear-equation
+'linear-equation' sits at depth 5 on the prerequisite scale (rests on 9 unit(s) across 5 layer(s))
 ```
 
 The same humility the rest of the framework runs on applies. The operations are
@@ -641,8 +647,10 @@ a proxy for the real shape of the subject, not the subject itself. And a malform
 order is **surfaced, never silently resolved** — a prerequisite **cycle** or a
 **dangling** edge leaves the order undefined, so `concept check` (and the
 constructor) report it rather than guess, exactly as two conflicting copyleft
-terms surface in the license lattice. The derived `learn in order` is descriptive,
-never a gate.
+terms surface in the license lattice. The derived readings — `learn in order`, and
+`depth` (a unit's rank on the prerequisite scale: the longest chain of
+prerequisites beneath it, roots at 0) — are descriptive, never a gate. `depth`
+places the **idea** on the scale, never a person.
 
 ### Neutrality — the auditor's stance
 
@@ -680,7 +688,7 @@ python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
 python -m authorship accrue <record-id>             # alignment as it accrues (--history for the climb)
 python -m authorship truth                           # truth as completeness of the frame (closer to 1?)
-python -m authorship concept order a b               # algebra of concept units: combine / common / order
+python -m authorship concept order a b               # algebra of concept units: combine / common / order / depth
 python -m authorship signal                          # signal = alignment(integrity) x direction(truth)
 ```
 

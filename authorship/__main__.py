@@ -413,6 +413,20 @@ def cmd_concept(args: argparse.Namespace) -> int:
         else:
             print(f"'{a}' and '{b}' are independent: neither is a prerequisite of the other")
         return 0
+    if op == "depth":
+        # Place the IDEA on the prerequisite depth scale (never a person).
+        if not ids:
+            print(f"depth scale of '{alg.domain}' (rank = layers of prerequisites beneath):")
+            for uid, r in alg.ranked():
+                print(f"  {r:>2}  {uid:<20} {alg.units[uid].name}")
+            return 0
+        for uid in ids:
+            d = alg.depth(uid)
+            c = alg.unit(uid)
+            print(f"'{uid}' sits at depth {d} on the prerequisite scale "
+                  f"(rests on {len(c.units) - 1} unit(s) across {d} layer(s))")
+            print("  learn in order: " + " -> ".join(c.order))
+        return 0
     raise ValueError(f"unknown concept operation: {op!r}")
 
 
@@ -772,8 +786,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cp.add_argument(
         "op",
-        choices=["list", "closure", "combine", "common", "order", "check"],
-        help="list | closure <u> | combine <u..> | common <u u..> | order <a b> | check",
+        choices=["list", "closure", "combine", "common", "order", "depth", "check"],
+        help="list | closure <u> | combine <u..> | common <u u..> | order <a b> | depth [u..] | check",
     )
     cp.add_argument("ids", nargs="*", help="concept unit id(s) the operation acts on")
     cp.add_argument("--units", dest="units_path", default="concept_units.json",
