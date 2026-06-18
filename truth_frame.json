@@ -31,6 +31,36 @@
       "question": "How is absolute wall-clock time proven to a third party (beyond a git lower-bound)?",
       "resolved_by": [],
       "requires": ["how-authorship-is-proven"]
+    },
+    {
+      "id": "checks-become-gates",
+      "question": "How does a check become an enforceable gate (blocking soundness vs advisory standing)?",
+      "resolved_by": ["build-flow"],
+      "requires": ["what-is-a-check"]
+    },
+    {
+      "id": "questions-sorted-signal-noise",
+      "question": "How are the integrity questions themselves sorted - signal (in-bounds) vs noise (out of bounds)?",
+      "resolved_by": ["build-flow"],
+      "requires": ["checks-become-gates"]
+    },
+    {
+      "id": "idea-depth-scale",
+      "question": "How is an idea placed on the prerequisite depth scale (an idea, never a person)?",
+      "resolved_by": ["build-flow"],
+      "requires": ["questions-sorted-signal-noise"]
+    },
+    {
+      "id": "corroboration-stays-independent",
+      "question": "How does corroboration stay independent (two mirrors are not two sources)?",
+      "resolved_by": ["build-flow"],
+      "requires": ["how-authorship-is-proven"]
+    },
+    {
+      "id": "the-open-edge",
+      "question": "How is the open edge of the picture described, without counting it against truth (the frontier)?",
+      "resolved_by": ["build-flow"],
+      "requires": ["idea-depth-scale"]
     }
   ],
   "contradictions": []
