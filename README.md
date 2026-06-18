@@ -22,7 +22,7 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **131 tests**; CI gates
+vendored RFC 8032 reference), so it adds no dependencies. **232 tests**; CI gates
 the repo on its own integrity (`selfcheck · audit · anchor · signal`).
 
 ## Data/ML integrity pipeline
@@ -70,8 +70,9 @@ authorship/          # pure standard library; no dependencies
   signal.py          # signal = alignment(integrity) x direction(truth)
   alignment.py + accrual.py  # alignment = purpose x truth, accruing over time
   truth.py           # truth as completeness of an authored frame (closer to 1)
-authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json
-tests/                # 131 tests across both frameworks
+  algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
+authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
+tests/                # 232 tests across both frameworks
 ```
 
 ## Quickstart
@@ -511,6 +512,58 @@ collapses — until a human resolves the fork (retract one side, or the
 contradiction itself). The auditor records the disagreement and withholds
 "definitively held"; it does not decide who is right.
 
+### An algebra of concept units
+
+Knowledge is not a flat list. A concept rests on the ones it presupposes —
+"solving linear equations" stands on "combining like terms", which stands on
+"algebraic expressions", down to "number". Declare those prerequisite edges and
+the concept units stop being a list and become an **algebraic structure** — the
+same lattice machinery the [rights axis](#the-rights-axis-license-enforced-on-derivation)
+uses for licenses, turned on knowledge instead of rights.
+
+A concept is identified with its **prerequisite closure** (itself plus everything
+it transitively requires), and the operations are a lattice's:
+
+| Operation | As | On closures |
+|-----------|-----|-------------|
+| **combine** | join `∨` | `closure(a) ∪ closure(b)` — to grasp both, hold the union of what they rest on |
+| **common**  | meet `∧` | `closure(a) ∩ closure(b)` — the shared foundation both are built on |
+| **precedes** | order `≤` | `closure(a) ⊆ closure(b)` — `a` is a prerequisite of `b` |
+
+Closed sets are closed under union and intersection, so `(units, combine, common)`
+is a bounded distributive lattice (empty concept as ⊥, the whole domain as ⊤). A
+`Concept` exposes `|`, `&`, `<=`, so the algebra reads like algebra, and the laws
+(commutativity, associativity, idempotence, absorption, the order↔ops bridge) are
+tested, not assumed:
+
+```python
+from authorship import load_units
+alg = load_units("concept_units.json")
+alg.unit("variable") <= alg.unit("linear-equation")              # True — a prerequisite of
+(alg.unit("quadratic-formula") & alg.unit("system-linear")).tip  # ['linear-equation']
+```
+
+```bash
+$ python -m authorship concept order variable linear-equation
+'variable' precedes 'linear-equation': it is a prerequisite of it (learning 'linear-equation' entails 'variable')
+$ python -m authorship concept common quadratic-formula system-linear
+common ['quadratic-formula', 'system-linear'] (meet - the shared foundation): 10 unit(s): ...
+  rests on, in common, up to: ['linear-equation']
+$ python -m authorship concept combine factoring radical
+combine ['factoring', 'radical'] (join - rests on the union of both): 10 unit(s): ...
+  learn in order: number -> operation -> ... -> factoring -> radical
+```
+
+The same humility the rest of the framework runs on applies. The operations are
+**exact** — proofs about the structure — but the structure is an **authored map**
+(`concept_units.json`, seeded with elementary algebra): it carries its provenance,
+a proxy for the real shape of the subject, not the subject itself. And a malformed
+order is **surfaced, never silently resolved** — a prerequisite **cycle** or a
+**dangling** edge leaves the order undefined, so `concept check` (and the
+constructor) report it rather than guess, exactly as two conflicting copyleft
+terms surface in the license lattice. The derived `learn in order` is descriptive,
+never a gate.
+
 ### Neutrality — the auditor's stance
 
 The system **protects the integrity of current and future truth, but neither
@@ -545,6 +598,7 @@ python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
 python -m authorship accrue <record-id>             # alignment as it accrues (--history for the climb)
 python -m authorship truth                           # truth as completeness of the frame (closer to 1?)
+python -m authorship concept order a b               # algebra of concept units: combine / common / order
 python -m authorship signal                          # signal = alignment(integrity) x direction(truth)
 ```
 

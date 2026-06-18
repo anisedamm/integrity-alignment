@@ -1,0 +1,29 @@
+{
+  "domain": "algebra",
+  "title": "Concept units of elementary algebra, and the prerequisite order over them",
+  "note": "An authored map: each unit is an atomic concept, and `requires` names the concepts it rests on. The author and its mirror assemble it; the algebra (authorship/algebra.py) treats it as a prerequisite lattice and composes units exactly (combine/common/precedes). The map is a proxy for the real shape of the subject - it carries its provenance, it is not the subject itself. A prerequisite cycle or a dangling edge is surfaced, never silently patched.",
+  "units": [
+    {"id": "number", "name": "Numbers and the number line", "requires": []},
+    {"id": "operation", "name": "The four operations (+ - x /)", "requires": ["number"]},
+    {"id": "order-of-operations", "name": "Order of operations (PEMDAS)", "requires": ["operation"]},
+    {"id": "integer", "name": "Negative numbers and integers", "requires": ["number", "operation"]},
+    {"id": "fraction", "name": "Fractions and rational numbers", "requires": ["operation"]},
+    {"id": "variable", "name": "Variables and the idea of an unknown", "requires": ["number", "operation"]},
+    {"id": "expression", "name": "Algebraic expressions", "requires": ["variable", "order-of-operations"]},
+    {"id": "like-terms", "name": "Combining like terms", "requires": ["expression", "integer"]},
+    {"id": "distributive-law", "name": "The distributive property", "requires": ["expression", "operation"]},
+    {"id": "exponent", "name": "Exponents and powers", "requires": ["operation", "variable"]},
+    {"id": "equation", "name": "Equations and equality", "requires": ["expression"]},
+    {"id": "coordinate-plane", "name": "The coordinate plane", "requires": ["number", "integer"]},
+    {"id": "linear-equation", "name": "Solving linear equations in one variable", "requires": ["equation", "like-terms", "distributive-law", "integer"]},
+    {"id": "inequality", "name": "Linear inequalities", "requires": ["linear-equation"]},
+    {"id": "linear-function", "name": "Linear functions and slope", "requires": ["linear-equation", "coordinate-plane"]},
+    {"id": "system-linear", "name": "Systems of linear equations", "requires": ["linear-equation", "linear-function"]},
+    {"id": "polynomial", "name": "Polynomials", "requires": ["expression", "exponent"]},
+    {"id": "radical", "name": "Square roots and radicals", "requires": ["exponent"]},
+    {"id": "factoring", "name": "Factoring polynomials", "requires": ["polynomial", "distributive-law"]},
+    {"id": "quadratic-equation", "name": "Quadratic equations", "requires": ["polynomial", "linear-equation"]},
+    {"id": "quadratic-factoring", "name": "Solving quadratics by factoring", "requires": ["quadratic-equation", "factoring"]},
+    {"id": "quadratic-formula", "name": "The quadratic formula", "requires": ["quadratic-equation", "radical", "fraction"]}
+  ]
+}
