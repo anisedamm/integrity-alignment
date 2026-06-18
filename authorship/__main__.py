@@ -41,7 +41,7 @@ from .otstamp import stamp_head
 from .streams import locate_in_streams, stream_view
 from .mediatype import detect_info_type
 from .transcript import check_journey, elements, journey_summary
-from .truth import assess_truth, load_frame, marginal_contribution
+from .truth import assess_truth, frontier, load_frame, marginal_contribution
 from .algebra import load_units, validate_units
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
@@ -338,9 +338,36 @@ def cmd_coherence(args: argparse.Namespace) -> int:
     return 0
 
 
+def _concept_frontier(units_path: str) -> None:
+    """Print the concept lattice's outer rim (leaf units by depth), if a map exists."""
+    if not Path(units_path).exists():
+        print(f"no concept map at {units_path}; skipping the concept frontier")
+        return
+    alg = load_units(units_path)
+    print(f"concepts — the furthest tips of '{alg.domain}', by depth (the lattice's edge):")
+    for uid, d in alg.frontier():
+        print(f"    [depth {d}] {uid:<20} {alg.units[uid].name}")
+    print("  note: the concept frontier is the outer rim of the authored prerequisite map.")
+
+
+def cmd_frontier(args: argparse.Namespace) -> int:
+    ledger = Ledger(args.ledger)
+    if Path(args.frame).exists():
+        print(frontier(ledger, load_frame(args.frame)).summary)
+        print()
+    else:
+        print(f"no truth frame at {args.frame}; skipping the picture frontier\n")
+    _concept_frontier(args.units)
+    return 0
+
+
 def cmd_truth(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     frame = load_frame(args.frame)
+    if args.frontier:
+        print(frontier(ledger, frame).summary)
+        print("  (run `python -m authorship frontier` for the concept-lattice edge too)")
+        return 0
     if args.marginal:
         delta = marginal_contribution(args.marginal, ledger, frame)
         rest = (
@@ -779,7 +806,18 @@ def build_parser() -> argparse.ArgumentParser:
     tr = sub.add_parser("truth", help="truth as coherence of an authored frame")
     tr.add_argument("--frame", default="truth_frame.json")
     tr.add_argument("--marginal", help="record id: how much closer to 1 this piece gets us")
+    tr.add_argument("--frontier", action="store_true",
+                    help="show the open edge: unplaced elements the coherent web reaches toward")
     tr.set_defaults(func=cmd_truth)
+
+    ft = sub.add_parser(
+        "frontier",
+        help="the open edge: unplaced picture elements + the concept lattice's tips",
+    )
+    ft.add_argument("--frame", default="truth_frame.json")
+    ft.add_argument("--units", default="concept_units.json",
+                    help="the concept-unit map whose outer rim (by depth) to show")
+    ft.set_defaults(func=cmd_frontier)
 
     cp = sub.add_parser(
         "concept",

@@ -304,6 +304,16 @@ class ConceptAlgebra:
             rank[uid] = 1 + max((rank[r] for r in reqs), default=-1)
         return sorted(rank.items(), key=lambda kv: (kv[1], kv[0]))
 
+    def frontier(self) -> list[tuple[str, int]]:
+        """The tips of the mapped subject: leaf units (nothing requires them) with
+        their depth, deepest first. The **edge of the prerequisite lattice** - where
+        the authored map currently ends. Complements `ranked` (the whole scale) by
+        isolating its outer rim. Descriptive, never a gate."""
+        return sorted(
+            ((uid, self.depth(uid)) for uid in self.leaves()),
+            key=lambda kv: (-kv[1], kv[0]),
+        )
+
     def learning_order(self, unit_ids) -> list[str]:
         """A topological order of the closure of `unit_ids` (Kahn; ids break
         ties, so the order is deterministic). Descriptive: one sound sequence to

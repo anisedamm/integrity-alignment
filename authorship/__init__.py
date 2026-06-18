@@ -71,7 +71,16 @@ from .alignment import (
 )
 from .provenance import corroboration_voice
 from .accrual import snapshot, history, trend, measure, AccrualPoint
-from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
+from .truth import (
+    assess_truth,
+    marginal_contribution,
+    frontier,
+    load_frame,
+    held_record_ids,
+    TruthState,
+    Frontier,
+    FrontierElement,
+)
 from .coherence import corpus_coherence, CorpusCoherence
 from .mediatype import detect_info_type, KNOWN_INFO_TYPES
 from .certificate import build_certificate, verify_certificate, CertVerification, CERT_FORMAT
@@ -219,9 +228,12 @@ __all__ = [
     # truth as completeness (the puzzle: how close to 1)
     "assess_truth",
     "marginal_contribution",
+    "frontier",
     "load_frame",
     "held_record_ids",
     "TruthState",
+    "Frontier",
+    "FrontierElement",
     # corpus coherence (emergent from the ledger's own threads)
     "corpus_coherence",
     "CorpusCoherence",

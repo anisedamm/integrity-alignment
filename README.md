@@ -22,7 +22,7 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **268 tests**; CI gates
+vendored RFC 8032 reference), so it adds no dependencies. **277 tests**; CI gates
 the repo on its own integrity (`selfcheck · audit · anchor · gates · signal`).
 
 ## Data/ML integrity pipeline
@@ -74,7 +74,7 @@ authorship/          # pure standard library; no dependencies
   truth.py           # truth as completeness of an authored frame (closer to 1)
   algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
 authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
-tests/                # 268 tests across both frameworks
+tests/                # 277 tests across both frameworks
 ```
 
 ## Quickstart
@@ -679,6 +679,39 @@ terms surface in the license lattice. The derived readings — `learn in order`,
 prerequisites beneath it, roots at 0) — are descriptive, never a gate. `depth`
 places the **idea** on the scale, never a person.
 
+### The frontier — the open edge of the picture
+
+The truth model deliberately *drops* an element with no held piece behind it — it
+"is simply not part of the current picture, not a gap counted against it." The
+**frontier** names what it drops, without changing the measure: the open questions
+the coherent web has built up to but not yet placed. `frontier` reads two authored
+maps at once —
+
+- the **truth frame**: unplaced elements, split into those whose ground already
+  coheres (*at the edge*) and those still resting on un-cohered ground (*beyond*),
+  each with its **depth** along the thread of conclusions;
+- the **concept lattice**: the furthest tips of the prerequisite map (its leaf
+  units) by `depth` — the outer rim of the mapped subject.
+
+```
+$ python -m authorship frontier
+frontier — open questions the coherent web reaches toward (described, never counted against truth):
+  at the edge (ground beneath holds):
+    [depth 2] absolute-external-time — How is absolute wall-clock time proven to a third party…?
+              rests on: how-authorship-is-proven
+
+concepts — the furthest tips of 'algebra', by depth (the lattice's edge):
+    [depth 7] quadratic-formula    The quadratic formula
+    [depth 7] system-linear        Systems of linear equations
+    [depth 7] quadratic-factoring  Solving quadratics by factoring
+    [depth 6] inequality           Linear inequalities
+```
+
+It is also a flag on `truth` (`python -m authorship truth --frontier`, the picture
+edge only). Like everything in this region it is **descriptive, never a gate** — and
+honest about its limit: the frontier is only as complete as the authored maps, the
+open edges charted so far, never a claim to enumerate the unknown.
+
 ### Neutrality — the auditor's stance
 
 The system **protects the integrity of current and future truth, but neither
@@ -715,6 +748,7 @@ python -m authorship verify-cert w.json --content file --pubkey <hex>   # verify
 python -m authorship align draft.md                 # alignment = purpose x truth (per piece, descriptive)
 python -m authorship accrue <record-id>             # alignment as it accrues (--history for the climb)
 python -m authorship truth                           # truth as completeness of the frame (closer to 1?)
+python -m authorship frontier                        # the open edge: unplaced picture elements + concept-lattice tips
 python -m authorship concept order a b               # algebra of concept units: combine / common / order / depth
 python -m authorship signal                          # signal = alignment(integrity) x direction(truth)
 ```
