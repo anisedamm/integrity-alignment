@@ -50,6 +50,7 @@ from .revocation import (
 )
 from .audit import audit_ledger, LedgerAudit
 from .gates import run_gates, GateReport, GateResult
+from .questions import sort_questions, QuestionSort, Question, QUESTIONS, SIGNAL, NOISE
 from .anchors import (
     verify_anchor,
     verify_ledger_anchors,
@@ -146,6 +147,13 @@ __all__ = [
     "run_gates",
     "GateReport",
     "GateResult",
+    # sorting the integrity questions themselves: signal (in-bounds) vs noise
+    "sort_questions",
+    "QuestionSort",
+    "Question",
+    "QUESTIONS",
+    "SIGNAL",
+    "NOISE",
     # publication
     "build_manifest",
     "write_manifest",

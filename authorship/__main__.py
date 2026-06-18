@@ -46,6 +46,7 @@ from .algebra import load_units, validate_units
 from .anchors import verify_ledger_anchors
 from .audit import audit_ledger
 from .gates import run_gates
+from .questions import sort_questions
 from .certificate import build_certificate, verify_certificate
 from .config import Config
 from .init import bookkeep, init_environment
@@ -261,6 +262,19 @@ def cmd_gates(args: argparse.Namespace) -> int:
             print(f"     proves: {g.proves}")
             print(f"     gap:    {g.gap}")
     return 0 if report.ok else 1
+
+
+def cmd_questions(args: argparse.Namespace) -> int:
+    sort = sort_questions()
+    if args.signal:
+        for q in sort.signal:
+            print(q.line)
+    elif args.noise:
+        for q in sort.noise:
+            print(q.line)
+    else:
+        print(sort.summary)
+    return 0
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -651,6 +665,12 @@ def build_parser() -> argparse.ArgumentParser:
     gt.add_argument("-v", "--verbose", action="store_true",
                     help="also print what each gate proves and the gap it leaves")
     gt.set_defaults(func=cmd_gates)
+
+    qn = sub.add_parser("questions",
+                        help="sort the integrity questions: signal (in-bounds) vs noise (out of bounds)")
+    qn.add_argument("--signal", action="store_true", help="only the in-bounds (signal) questions")
+    qn.add_argument("--noise", action="store_true", help="only the out-of-bounds (noise) questions")
+    qn.set_defaults(func=cmd_questions)
 
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")

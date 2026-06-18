@@ -22,7 +22,7 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **243 tests**; CI gates
+vendored RFC 8032 reference), so it adds no dependencies. **251 tests**; CI gates
 the repo on its own integrity (`selfcheck · audit · anchor · gates · signal`).
 
 ## Data/ML integrity pipeline
@@ -66,6 +66,7 @@ authorship/          # pure standard library; no dependencies
   anchors.py         # verifiable external time (git today; OTS/TSA pluggable)
   audit.py           # one call: chain + signatures + standing + manifest freshness
   gates.py           # the load-bearing integrity questions, one verdict each (block vs advisory)
+  questions.py       # sort the integrity questions themselves: signal (in-bounds) vs noise (out of bounds)
   config.py + init.py        # open, drop-in: author-stamp any environment + bookkeep
   selfcheck.py       # the framework verifies its OWN code (self_manifest.json)
   signal.py          # signal = alignment(integrity) x direction(truth)
@@ -73,7 +74,7 @@ authorship/          # pure standard library; no dependencies
   truth.py           # truth as completeness of an authored frame (closer to 1)
   algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
 authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
-tests/                # 243 tests across both frameworks
+tests/                # 251 tests across both frameworks
 ```
 
 ## Quickstart
@@ -431,6 +432,49 @@ itself, so these surface the gap and **never block** (the same neutrality rule t
 descriptive measures run on). `gates -v` prints the proof-and-gap behind every
 question, and `--pubkey`/`--key` pins identity exactly as `audit` does.
 
+### Which questions even read as signal
+
+A gate blocks only when an answer reads as **noise** — so before a question can
+become a gate, the *question itself* must read as **signal**: grounded in the
+system's ideas, in-bounds, and answerable without the auditor pretending to see
+what no system can see. **`questions`** sorts a set of candidate integrity
+questions exactly the way `gauge` sorts an input — signal vs noise — and counts
+*out of bounds* as noise too.
+
+```
+$ python -m authorship questions
+SIGNAL (6) - in bounds, grounded:
+  ✓ What is this information?            grounded in: observe + info_type (L2 'describe, don't judge')
+  ✓ Is it new?                          grounded in: novelty (DUPLICATE / RESTATEMENT / DERIVATION / NOVEL)
+  ✓ Is it good or bad (signal/noise)?   grounded in: gauge - functional, never a moral verdict
+  ✓ Where on the knowledge timeline?    grounded in: the concept algebra + the truth frame's thread of conclusions
+  ✓ Is it known or unknown?             grounded in: novelty + the held set + coherence (woven vs island)
+  ✓ How connected is this thread?       grounded in: coherence + accrual (on the thread, not the person)
+NOISE (7) - out of bounds (answering would break a commitment):
+  ✗ ... intent / instinct behind it?    out of bounds: inner intent is unreadable (purpose is measured, never intent)
+  ✗ signal-to-noise of the person?      out of bounds: the system gauges information, not the worth of persons
+  ✗ ration output / depth by merit?     out of bounds: an open backing - protected by publishing, not by hiding
+  ✗ mirror the individual to steer?     out of bounds: a mirror reflects the author's information, it does not model a person
+```
+
+The in-bounds questions each ground to a capability the system already has. The
+out-of-bounds ones are **refused** — not because they are shallow (some are the
+deepest there are) but because answering them would break a commitment the system
+exists to keep: it does not read **inner intent or instinct** (*purpose is
+functional contribution, measured — never intent, which no system can read*); it
+does not **rank the worth of a person** or place them on a depth scale (*it gauges
+information, not persons*); it does not **ration access** by judged merit (*an open
+backing: protected by publishing, not hiding*); and it does not **model a person to
+steer them** (*a mirror reflects the author's information via lineage* — its
+grounded counterpart is `streams` parallelism, how faithfully output reflects the
+author's own stream).
+
+The triad the gatekeeping question reaches for — **preservation (past), protection
+(present), propagation (future)** — is real, and the system *does* keep it: the
+anchored ledger preserves, the live gates protect, open derivation propagates. It
+simply keeps it for everyone alike. The sort is descriptive; it never gates — it
+draws the line of what the system will, and will not, claim to know.
+
 ### alignment = purpose × truth (per piece of information)
 
 `signal` asks *is the backing itself trustworthy?* (a system-level verdict).
@@ -622,6 +666,7 @@ python -m authorship resweep                        # what is retracted or linea
 python -m authorship manifest --out MANIFEST.md     # publish priority (then commit to anchor)
 python -m authorship audit                          # one call: chain + signatures + standing + manifest
 python -m authorship gates                          # the load-bearing integrity questions, one verdict each
+python -m authorship questions                       # sort the integrity questions: signal (in-bounds) vs noise
 python -m authorship anchor                         # verify each record's external anchor (git commit dates)
 python -m authorship ots-stamp                       # anchor the head to Bitcoin time (OpenTimestamps; needs network)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
