@@ -4,7 +4,7 @@ This document is a tamper-evident, timestamped record of original
 authorship. It is published openly: the goal is to establish priority
 *and* keep the information available to science, not to hide it.
 
-- generated_at: `2026-06-18T02:49:01.088366+00:00`
+- generated_at: `2026-06-18T22:36:43.394303+00:00`
 - records: **5**
 - chain head hash: `313e646621eb1ab803b8c6b2052151cee602f8d3a653d89824f90d3e9d7d9f07`
 - chain status: **intact**
@@ -41,5 +41,6 @@ be read as an origination.
 
 `align` is `value/influence` — `value = purpose x truth` (descriptive,
 corpus-coherence, not absolute truth) and `influence` is how many
-downstream pieces build on it. Alignment accrues as distinct other authors
-corroborate or derive from a piece; it is shown, never enforced.
+downstream pieces build on it. Truth solidifies only on distinct independent
+voices (outputs of one mirror collapse; a pure mirror reflecting a piece only
+expresses that truth exists); it is shown, never enforced.

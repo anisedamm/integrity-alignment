@@ -61,7 +61,15 @@ from .anchors import (
 from .config import Config
 from .selfcheck import verify_self, compute_self_fingerprint, write_self_manifest, SelfCheckResult
 from .signal import compute_signal, Signal
-from .alignment import compute_alignment, alignment_of, Alignment, CORROBORATION_TARGET
+from .alignment import (
+    compute_alignment,
+    alignment_of,
+    corroboration_strength,
+    Alignment,
+    CORROBORATION_TARGET,
+    TRUTH_EXISTS_FLOOR,
+)
+from .provenance import corroboration_voice
 from .accrual import snapshot, history, trend, measure, AccrualPoint
 from .truth import assess_truth, marginal_contribution, load_frame, held_record_ids, TruthState
 from .coherence import corpus_coherence, CorpusCoherence
@@ -197,8 +205,11 @@ __all__ = [
     # alignment = purpose x truth (per-information, descriptive)
     "compute_alignment",
     "alignment_of",
+    "corroboration_strength",
+    "corroboration_voice",
     "Alignment",
     "CORROBORATION_TARGET",
+    "TRUTH_EXISTS_FLOOR",
     # accrual (alignment rises as the corpus corroborates a piece)
     "snapshot",
     "history",

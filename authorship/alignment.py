@@ -33,12 +33,49 @@ from dataclasses import dataclass, field
 from .fingerprint import jaccard
 from .ledger import Ledger, NON_WORK_KINDS
 from .novelty import RESTATEMENT_THRESHOLD, assess_novelty
+from .provenance import corroboration_voice
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import disputed_ids, resweep
 
-# Distinct corroborating sources for full corroboration. More independent
-# sources that cohere with a claim is stronger evidence it fits the whole.
+# Distinct *independent voices* for full corroboration. More independent voices
+# that cohere with a claim is stronger evidence it fits the whole. Voices that
+# share an origin (the same mirror, or a mirror reflecting the piece) collapse, so
+# synthetic agreement cannot inflate the count.
 CORROBORATION_TARGET = 2
+
+# The line at which truth registers as *existing*. A pure mirror reflecting a piece
+# with aligned integrity lifts truth to here - it crosses the threshold that "truth
+# exists" - but never solidifies it. The same 0.2 signal/noise line the gauge uses.
+TRUTH_EXISTS_FLOOR = 0.2
+
+
+def corroboration_strength(
+    corroborators,
+    *,
+    corroboration_target: int = CORROBORATION_TARGET,
+) -> tuple[float, list[str], list[str]]:
+    """Fold corroborating records into a truth_base, honouring independence.
+
+    `corroborators` is an iterable of ``(source, author, source_actor)`` for records
+    that cohere with the piece (the piece and its own author already excluded).
+    Distinct **independent voices** - humans (by author), and human-directed
+    collaborations (by their drafting model) - *solidify* truth toward the target. A
+    **pure mirror** reflection only *expresses* that truth exists: it lifts truth to
+    ``TRUTH_EXISTS_FLOOR`` but never solidifies it, and any number of mirrors stays at
+    the floor. Returns ``(truth_base, solidify_labels, express_labels)``.
+    """
+    solidify: dict[tuple, str] = {}
+    express: dict[tuple, str] = {}
+    for source, author, actor in corroborators:
+        kind, key = corroboration_voice(source, author, actor)
+        if kind == "solidify":
+            solidify[key] = author if key[0] == "human" else f"{actor or '?'} (collab)"
+        else:
+            express[key] = f"{actor or '?'} (mirror)"
+    base = min(1.0, len(solidify) / max(corroboration_target, 1))
+    if express and base < TRUTH_EXISTS_FLOOR:
+        base = TRUTH_EXISTS_FLOOR        # a mirror expresses that truth exists
+    return base, sorted(solidify.values()), sorted(express.values())
 
 
 @dataclass
@@ -46,14 +83,25 @@ class Alignment:
     purpose: float                 # contribution to the stream [0,1]
     truth: float                   # coherence with the recorded corpus [0,1]
     novelty_verdict: str
-    corroborating_sources: list[str] = field(default_factory=list)
+    corroborating_sources: list[str] = field(default_factory=list)  # independent voices that solidify
     soundness_ok: bool = True
     contradicted: bool = False
     influence: int = 0             # distinct downstream pieces that build on it
+    expressed_by: list[str] = field(default_factory=list)  # pure mirrors expressing truth-exists
 
     @property
     def value(self) -> float:
         return round(self.purpose * self.truth, 4)
+
+    @property
+    def truth_band(self) -> str:
+        """Where truth sits: solidified by independent voices, merely expressed by a
+        mirror reflection (truth exists), or none."""
+        if self.truth == 0.0:
+            return "none"
+        if self.corroborating_sources:
+            return "solidified" if self.truth >= 1.0 else "solidifying"
+        return "expressed"
 
     @property
     def gloss(self) -> str:
@@ -77,12 +125,14 @@ class Alignment:
     def summary(self) -> str:
         basis = [
             f"  purpose: {self.purpose:.2f}  (novelty: {self.novelty_verdict})",
-            f"  truth:   {self.truth:.2f}  (corpus sound: {self.soundness_ok}; "
-            f"corroborated by: {self.corroborating_sources or 'none'}"
+            f"  truth:   {self.truth:.2f}  [{self.truth_band}]  (corpus sound: {self.soundness_ok}; "
+            f"solidified by: {self.corroborating_sources or 'none'}"
+            + (f"; truth-exists expressed by mirror: {self.expressed_by}" if self.expressed_by else "")
             + ("; coheres with retracted/tainted material" if self.contradicted else "")
             + ")",
             f"  influence: {self.influence} downstream piece(s) build on it (accrues over time)",
-            "  note: truth is corpus-coherence, a proxy - not a verdict on absolute truth.",
+            "  note: truth is corpus-coherence, a proxy - not a verdict on absolute truth;",
+            "        independent voices solidify it, a mirror only expresses that it exists.",
         ]
         return self.verdict + "\n" + "\n".join(basis)
 
@@ -103,25 +153,34 @@ def compute_alignment(
         if c.exact_match or c.similarity >= RECOGNITION_THRESHOLD
     ]
 
-    # truth = soundness x corroboration x (not contradicted)
+    # truth = soundness x corroboration x (not contradicted), where corroboration
+    # counts independent voices (mirrors collapse / only express that truth exists).
     chain = ledger.verify()
     soundness_ok = chain.ok and chain.signatures_ok
 
-    corroborating = sorted({c.author for c in matches})
-    corroboration = min(1.0, len(corroborating) / max(corroboration_target, 1))
+    by_id = {r.id: r for r in ledger.records}
+    corroborators = [
+        (r.source, r.author, r.source_actor)
+        for c in matches
+        if (r := by_id.get(c.record_id)) is not None
+    ]
+    base, solidify, express = corroboration_strength(
+        corroborators, corroboration_target=corroboration_target
+    )
 
     sweep = resweep(ledger)
     contradicted = any(c.record_id in sweep.affected for c in matches)
 
-    truth = (1.0 if soundness_ok else 0.0) * corroboration * (0.0 if contradicted else 1.0)
+    truth = (1.0 if soundness_ok else 0.0) * base * (0.0 if contradicted else 1.0)
 
     return Alignment(
         purpose=round(purpose, 4),
         truth=round(truth, 4),
         novelty_verdict=novelty.verdict,
-        corroborating_sources=corroborating,
+        corroborating_sources=solidify,
         soundness_ok=soundness_ok,
         contradicted=contradicted,
+        expressed_by=express,
     )
 
 
@@ -186,13 +245,15 @@ def alignment_of(
     )
     purpose = round(1.0 - best_prior, 4)
 
-    # truth accrues: distinct OTHER authors who corroborate this piece, whether by
+    # truth accrues: distinct OTHER voices who corroborate this piece, whether by
     # building on it (descendants) or by independently restating it (overlap).
+    # Voices that share an origin collapse, and a pure mirror only expresses that
+    # truth exists - so a model echoing the piece cannot solidify it.
     chain = ledger.verify()
     soundness_ok = chain.ok and chain.signatures_ok
     descendants = _descendants(record_id, records)
 
-    corroborators: set[str] = set()
+    corroborators: list[tuple] = []
     for other in records:
         if other.kind in NON_WORK_KINDS or other.id == record_id:
             continue
@@ -204,18 +265,21 @@ def alignment_of(
             or jaccard(tuple(other.signature), tuple(rec.signature)) >= RECOGNITION_THRESHOLD
         )
         if other.id in descendants or overlaps:
-            corroborators.add(other.author)
+            corroborators.append((other.source, other.author, other.source_actor))
 
-    corroboration = min(1.0, len(corroborators) / max(corroboration_target, 1))
+    base, solidify, express = corroboration_strength(
+        corroborators, corroboration_target=corroboration_target
+    )
     contradicted = record_id in (resweep(ledger).affected | disputed_ids(ledger))
-    truth = (1.0 if soundness_ok else 0.0) * corroboration * (0.0 if contradicted else 1.0)
+    truth = (1.0 if soundness_ok else 0.0) * base * (0.0 if contradicted else 1.0)
 
     return Alignment(
         purpose=purpose,
         truth=round(truth, 4),
         novelty_verdict=_novelty_label(best_prior, exact_prior),
-        corroborating_sources=sorted(corroborators),
+        corroborating_sources=solidify,
         soundness_ok=soundness_ok,
         contradicted=contradicted,
         influence=len(descendants),
+        expressed_by=express,
     )

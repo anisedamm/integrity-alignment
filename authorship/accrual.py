@@ -13,7 +13,7 @@ discipline as the ledger. Pure standard library.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -32,6 +32,7 @@ class AccrualPoint:
     value: float
     influence: int
     corroborators: list[str]
+    expressed_by: list[str] = field(default_factory=list)  # mirrors expressing truth-exists
 
     def as_dict(self) -> dict:
         return {
@@ -42,6 +43,7 @@ class AccrualPoint:
             "value": self.value,
             "influence": self.influence,
             "corroborators": self.corroborators,
+            "expressed_by": self.expressed_by,
         }
 
 
@@ -56,6 +58,7 @@ def measure(record_id: str, ledger: Ledger, *, at: str | None = None) -> Accrual
         value=a.value,
         influence=a.influence,
         corroborators=a.corroborating_sources,
+        expressed_by=a.expressed_by,
     )
 
 
@@ -92,6 +95,7 @@ def history(record_id: str, log_path: str | Path = DEFAULT_LOG) -> list[AccrualP
                     record_id=d["record_id"], at=d["at"], purpose=d["purpose"],
                     truth=d["truth"], value=d["value"], influence=d["influence"],
                     corroborators=d.get("corroborators", []),
+                    expressed_by=d.get("expressed_by", []),
                 )
             )
     return sorted(points, key=lambda p: p.at)

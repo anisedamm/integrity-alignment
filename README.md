@@ -22,7 +22,7 @@ truth about the gap.** Two frameworks are built on that spine:
    [Authorship & integrity](#authorship--ip-framework).
 
 All of `authorship/` is **pure standard library** (the Ed25519 signer is the
-vendored RFC 8032 reference), so it adds no dependencies. **257 tests**; CI gates
+vendored RFC 8032 reference), so it adds no dependencies. **268 tests**; CI gates
 the repo on its own integrity (`selfcheck · audit · anchor · gates · signal`).
 
 ## Data/ML integrity pipeline
@@ -74,7 +74,7 @@ authorship/          # pure standard library; no dependencies
   truth.py           # truth as completeness of an authored frame (closer to 1)
   algebra.py         # an algebra of concept units (prerequisite lattice: combine/common/order)
 authorship_ledger.jsonl  MANIFEST.md  .authorship.json  truth_frame.json  concept_units.json
-tests/                # 257 tests across both frameworks
+tests/                # 268 tests across both frameworks
 ```
 
 ## Quickstart
@@ -510,9 +510,9 @@ this information's place and fit?).
 A piece earns its alignment as the stream of knowledge builds on it. `alignment_of`
 reads a recorded piece against the **current** corpus: its `purpose` is fixed
 (novelty at creation, measured only against the pieces that preceded it), but its
-`truth` **rises** as distinct *other* authors corroborate it — by independently
-restating it or by deriving from it — and its `influence` (downstream pieces)
-grows. `accrue` records each reading to an append-only log so the climb is itself
+`truth` **rises** as distinct *other* independent voices corroborate it — by
+independently restating it or by deriving from it — and its `influence` (downstream
+pieces) grows. `accrue` records each reading to an append-only log so the climb is itself
 auditable:
 
 ```
@@ -537,6 +537,33 @@ descendant, and every piece it corroborates — so the climb is recorded as the
 corpus grows, no manual step needed. The published [`MANIFEST.md`](MANIFEST.md)
 carries an `align` column (`value/influence`) so the evidence record shows each
 piece's accrued standing — shown, never enforced.
+
+### Independent corroboration — why two mirrors aren't two sources
+
+Truth accrues only on **independent voices**, and independence is read on the
+provenance axis, not by counting names. Distinct humans each count; a
+**collaboration** counts as its human-directed voice but keyed by its *drafting
+model*, so two collaborations from the same model collapse to one. And a **pure
+mirror** reflecting a piece does not corroborate it — outputs of one model are
+correlated, and a model echoing your idea is not evidence for it. A mirror only
+**expresses that truth exists** (it lifts `truth` to a floor — the same 0.2 signal
+line) and adds influence; it never *solidifies* truth. No amount of mirror agreement
+reaches `1.0` — only distinct human / human-directed voices do.
+
+```
+$ python -m authorship align draft.md     # corroborated only by two outputs of one mirror
+alignment = purpose(1.00) x truth(0.20) = 0.20  ->  new but not yet corroborated
+  truth: 0.20  [expressed]  (solidified by: none; truth-exists expressed by mirror: ['claude (mirror)'])
+# … then one independent human restates it …
+alignment = purpose(1.00) x truth(0.50) = 0.50  ->  adds to, and fits, the body of knowledge
+  truth: 0.50  [solidifying]  (solidified by: ['j.rivera']; truth-exists expressed by mirror: ['claude (mirror)'])
+```
+
+This closes a Goodhart hole at the centre of the truth metric: in a corpus that is
+increasingly model-produced, **synthetic consensus must not read as corroboration**.
+The honest limit stays in view — independence is an **attestation** (the same
+`source_actor`, a declared lineage), not a forensic finding: the framework discounts
+what is *attested* as correlated; it cannot prove two human voices never coordinated.
 
 ### Truth as coherence — of the assembled picture, not a checklist of gaps
 

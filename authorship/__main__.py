@@ -328,7 +328,8 @@ def cmd_accrue(args: argparse.Namespace) -> int:
     point = snapshot(args.record, ledger, args.log)
     print(f"snapshot '{args.record}': alignment={point.value:.2f} "
           f"(purpose={point.purpose:.2f} x truth={point.truth:.2f}), "
-          f"influence={point.influence}, corroborators={point.corroborators or 'none'}")
+          f"influence={point.influence}, corroborators={point.corroborators or 'none'}"
+          + (f", mirror-expressed={point.expressed_by}" if point.expressed_by else ""))
     return 0
 
 
