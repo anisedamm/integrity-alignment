@@ -744,6 +744,7 @@ python -m authorship ratify --key .authorship_key    # root-sign your identity: 
 python -m authorship corroborate work.md --id identity:you  # the system's own read: does this resemble your corpus? (a proxy)
 python -m authorship attest-session --account github:you --session <id>  # record the cloud stream's account-attestation (session: anchor)
 python -m authorship constellation                   # all web sessions that roll up to one unified identifier + cloud key
+python -m authorship verify-commit [HEAD]            # is a commit verifiably yours, and via which stream? (KEY-VERIFIED/DELEGATED/PROPOSED/...)
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
 python -m authorship trace <record-id>               # the thread: ancestors + descendants
 python -m authorship find --source mirror --type code  # filter the record by any attribute

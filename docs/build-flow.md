@@ -975,6 +975,29 @@ gathers sessions the person has themselves attested; it does not locate, profile
 model anyone. 286 tests. Open, drop-in, neutral - one person, many sessions, one
 honest identifier.
 
+## Step 50 — `verify-commit`: the bridge back to the question that started it all
+
+The arc began with "why is my commit unverified?" - and until now the identity model
+and git's own signatures sat side by side but never met in code. `verify-commit`
+closes that loop. It reads a commit's *actual* signature from git (`%G?` validity,
+`%GF` signing-key fingerprint, `%ce` committer email) and composes it with the
+binding: git says whether the signature holds and which key made it; the binding says
+which stream that key is. A valid signature by a root key is `KEY-VERIFIED`, by a
+ratified cloud key `DELEGATED`, by an unratified one `PROPOSED`, by a key not bound
+here `UNATTESTED`; a bad/expired/revoked signature is `BROKEN`; no signature is
+`UNATTESTED`. On this repo's own HEAD it reads, honestly:
+`PROPOSED (git sig 'G') - valid signature; a delegated key ... not yet root-ratified`.
+
+Paired with it, a freshness fix for the one real replay gap: session attestations now
+carry an optional `expires_at` (via `ttl_seconds`) and a per-attestation `nonce`, both
+folded into the signed payload. An expired attestation verifies as **unverified** (a
+stale witness, not a tampering failure), so freshness can never be replayed into a
+current proof - the "say exactly how far it reaches" rule, applied to time.
+
+299 tests. The system now *performs* the verification it describes, per commit, and
+says - in its own honest tiers - whether a commit is verifiably yours and through
+which stream. Still open, drop-in, neutral.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

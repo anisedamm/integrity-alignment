@@ -240,6 +240,11 @@ beside it:
   *unverified* (never broken, never faked), signed it verifies to its issuer
   (pinnable) — proof as far as you trust the issuer, never custody. `attest-session`
   writes one.
+- **`verify-commit`** *(built — Step 50)* — bridges a git commit's *actual* signature
+  to the binding's tiers (`KEY-VERIFIED` / `DELEGATED` / `PROPOSED` / `UNATTESTED` /
+  `BROKEN`), answering per commit "is this verifiably mine, and through which stream?"
+  Session attestations also gained `expires_at` + `nonce` so a stale witness can't be
+  replayed into a current proof.
 - **`proxy_registry.yaml`** *(next, with the recogniser)* — the recognition-as-identity confidence line is a
   *sensitive, authored, calibrated* threshold (it could mis-identify a person), so
   it carries `requires_two_person` and a `review_due`, governed exactly like the

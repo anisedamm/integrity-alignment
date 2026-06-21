@@ -56,6 +56,7 @@ from .identity import (
     Identity,
     verify_identity,
     effective_tier,
+    classify_commit,
     ratify,
     corroborate_identity,
     constellation,
@@ -629,6 +630,7 @@ def cmd_attest_session(args: argparse.Namespace) -> int:
         issuer=args.issuer,
         identity=args.identity,
         key_fingerprint=args.key_fp,
+        ttl_seconds=args.ttl,
         signer=signer,
     )
     att.write(args.out)
@@ -646,6 +648,34 @@ def cmd_constellation(args: argparse.Namespace) -> int:
         print(f"no {IDENTITY_FILE} found - no identity to gather a constellation for")
         return 1
     print(constellation(identity, load_sessions(args.log)).summary)
+    return 0
+
+
+def cmd_verify_commit(args: argparse.Namespace) -> int:
+    import subprocess
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - no identity to verify a commit against")
+        return 1
+    fmt = "%H%n%G?%n%GF%n%ce"
+    r = subprocess.run(
+        ["git", "-C", args.repo, "show", "-s", f"--format={fmt}", args.commit],
+        capture_output=True, text=True,
+    )
+    if r.returncode != 0:
+        print(f"error: cannot read commit {args.commit}: {r.stderr.strip()}")
+        return 1
+    lines = r.stdout.splitlines()
+    sha = lines[0] if lines else ""
+    sig_status = lines[1] if len(lines) > 1 else "N"
+    fpr = lines[2].strip() if len(lines) > 2 and lines[2].strip() else None
+    email = lines[3].strip() if len(lines) > 3 and lines[3].strip() else None
+    root_ratified = verify_identity(Ledger(args.ledger), args.root).root_ratified
+    cv = classify_commit(
+        identity, commit=sha, sig_status=sig_status,
+        signing_fingerprint=fpr, committer_email=email, root_ratified=root_ratified,
+    )
+    print(cv.summary)
     return 0
 
 
@@ -805,6 +835,7 @@ def build_parser() -> argparse.ArgumentParser:
     ses.add_argument("--identity", help="the unified identifier this session rolls up to (e.g. identity:you)")
     ses.add_argument("--key-fp", dest="key_fp", help="fingerprint of the unified web-session (cloud) key")
     ses.add_argument("--key", help="sign the attestation with the issuer key at this path")
+    ses.add_argument("--ttl", type=int, help="seconds until the attestation expires (freshness vs replay)")
     ses.add_argument("--out", default="authorship_session.json")
     ses.add_argument("--log", default="authorship_sessions.jsonl", help="constellation log to append to")
     ses.set_defaults(func=cmd_attest_session)
@@ -813,6 +844,12 @@ def build_parser() -> argparse.ArgumentParser:
     cn.add_argument("--root", default=".", help="directory holding authorship_identity.json")
     cn.add_argument("--log", default="authorship_sessions.jsonl", help="constellation session log")
     cn.set_defaults(func=cmd_constellation)
+
+    vc2 = sub.add_parser("verify-commit", help="check a git commit's signature against your identity (which stream signed it?)")
+    vc2.add_argument("commit", nargs="?", default="HEAD", help="commit ref (default HEAD)")
+    vc2.add_argument("--repo", default=".", help="git repo to read the commit from")
+    vc2.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    vc2.set_defaults(func=cmd_verify_commit)
 
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")

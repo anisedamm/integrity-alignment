@@ -211,6 +211,7 @@ TIER_KEY_VERIFIED = "KEY-VERIFIED"   # root key (computer stream) - custody proo
 TIER_DELEGATED = "DELEGATED"         # root-ratified delegated (cloud) key
 TIER_PROPOSED = "PROPOSED"           # delegated key on file but not yet ratified
 TIER_UNATTESTED = "UNATTESTED"       # not bound to this identity
+TIER_BROKEN = "BROKEN"               # a signature that does not verify / bad key state
 
 
 def classify_key(identity: Identity, fingerprint: str) -> tuple[str, str]:
@@ -391,6 +392,77 @@ def corroborate_identity(
         closest_id=closest,
         threshold=threshold,
     )
+
+
+# git's signature-status codes (`%G?`): a valid signature, and the bad-key states.
+_GOOD_SIG = frozenset({"G", "U"})        # good signature (U = good, validity unknown)
+_BADKEY_SIG = frozenset({"X", "Y", "R"})  # good signature but expired/revoked key
+
+
+@dataclass
+class CommitVerification:
+    """Where a commit's *actual* signature places it against an identity binding."""
+
+    commit: str
+    sig_status: str               # git %G? : G/U/B/X/Y/R/E/N
+    signing_fingerprint: str | None
+    committer_email: str | None
+    tier: str                     # KEY-VERIFIED / DELEGATED / PROPOSED / UNATTESTED / BROKEN
+    email_matches: bool
+    detail: str
+
+    @property
+    def summary(self) -> str:
+        em = "committer email bound" if self.email_matches else "committer email not bound"
+        return (f"commit {self.commit[:12] or '?'}: {self.tier} "
+                f"(git sig '{self.sig_status}') - {self.detail} [{em}]")
+
+
+def classify_commit(
+    identity: Identity,
+    *,
+    sig_status: str,
+    commit: str = "",
+    signing_fingerprint: str | None = None,
+    committer_email: str | None = None,
+    root_ratified: bool = False,
+) -> CommitVerification:
+    """Bridge a git commit's real signature to the identity's verification tiers.
+
+    git tells us whether the signature is valid (`sig_status`) and which key made it
+    (`signing_fingerprint`); the binding tells us *which stream* that key is. The two
+    compose: a valid signature by a root key is `KEY-VERIFIED`, by a ratified cloud
+    key `DELEGATED`, by an unratified one `PROPOSED`, by a key not bound here
+    `UNATTESTED`; a bad/expired/revoked signature is `BROKEN`; no signature is
+    `UNATTESTED`. This is the bridge the whole identity arc was built toward - it
+    answers, per commit, "is this verifiably mine, and through which stream?"
+    """
+    email_matches = bool(committer_email and committer_email in set(identity.emails))
+
+    def cv(tier: str, detail: str) -> CommitVerification:
+        return CommitVerification(
+            commit, sig_status, signing_fingerprint, committer_email,
+            tier, email_matches, detail,
+        )
+
+    if sig_status == "N":
+        return cv(TIER_UNATTESTED, "commit carries no signature")
+    if sig_status == "B":
+        return cv(TIER_BROKEN, "bad signature - does not verify")
+    if sig_status in _BADKEY_SIG:
+        return cv(TIER_BROKEN, "signature made by an expired or revoked key")
+    if sig_status == "E":
+        return cv(TIER_UNATTESTED, "signature present but its key is unavailable to verify here")
+    if sig_status not in _GOOD_SIG:
+        return cv(TIER_UNATTESTED, f"unrecognised git signature status '{sig_status}'")
+    if not signing_fingerprint:
+        return cv(TIER_UNATTESTED, "valid signature but git reported no key fingerprint")
+
+    tier, why = effective_tier(identity, signing_fingerprint, root_ratified=root_ratified)
+    detail = f"valid signature; {why}"
+    if committer_email and not email_matches:
+        detail += f"; note: committer email {committer_email} is not bound to this identity"
+    return cv(tier, detail)
 
 
 def unified_session_key(identity: Identity) -> Key | None:

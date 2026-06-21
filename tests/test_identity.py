@@ -21,8 +21,10 @@ from authorship import (
     effective_tier,
     ratify,
     corroborate_identity,
+    classify_commit,
     CORROBORATED,
     UNCORROBORATED,
+    TIER_BROKEN,
     IDENTITY_KIND,
     ROLE_ROOT,
     ROLE_DELEGATED,
@@ -274,3 +276,60 @@ def test_portable_accepts_identity_object_id_string_or_disk(tmp_path):
 def test_corroborate_without_identity_or_disk_raises(tmp_path):
     with pytest.raises(ValueError):
         corroborate_identity(_WORK, _ledger(tmp_path), root=tmp_path)
+
+
+# --- verify-commit: bridge a git signature to the identity tiers ---------------
+
+ROOT_FPR = "SHA256:rootkeyfingerprint"
+CLOUD_FPR = "GPGFPR123"
+
+
+def test_commit_signed_by_root_key_is_key_verified():
+    cv = classify_commit(_identity(), sig_status="G", signing_fingerprint=ROOT_FPR,
+                         committer_email="anise.damm@gmail.com")
+    assert cv.tier == TIER_KEY_VERIFIED and cv.email_matches
+
+
+def test_commit_signed_by_ratified_cloud_key_is_delegated():
+    ident = _identity()
+    ident.key_by_fingerprint(CLOUD_FPR).ratified = True   # root authorised the delegate
+    cv = classify_commit(ident, sig_status="G", signing_fingerprint=CLOUD_FPR,
+                         root_ratified=True)
+    assert cv.tier == TIER_DELEGATED
+
+
+def test_commit_signed_by_unratified_cloud_key_is_proposed():
+    cv = classify_commit(_identity(), sig_status="G", signing_fingerprint=CLOUD_FPR,
+                         root_ratified=False)
+    assert cv.tier == TIER_PROPOSED
+
+
+def test_validly_signed_by_a_foreign_key_is_unattested():
+    cv = classify_commit(_identity(), sig_status="G", signing_fingerprint="SHA256:stranger")
+    assert cv.tier == TIER_UNATTESTED
+
+
+def test_unsigned_commit_is_unattested():
+    cv = classify_commit(_identity(), sig_status="N")
+    assert cv.tier == TIER_UNATTESTED and "no signature" in cv.detail
+
+
+def test_bad_signature_is_broken():
+    cv = classify_commit(_identity(), sig_status="B", signing_fingerprint=ROOT_FPR)
+    assert cv.tier == TIER_BROKEN
+
+
+def test_expired_or_revoked_key_signature_is_broken():
+    assert classify_commit(_identity(), sig_status="X", signing_fingerprint=ROOT_FPR).tier == TIER_BROKEN
+    assert classify_commit(_identity(), sig_status="R", signing_fingerprint=ROOT_FPR).tier == TIER_BROKEN
+
+
+def test_uncheckable_signature_is_unattested():
+    cv = classify_commit(_identity(), sig_status="E", signing_fingerprint=ROOT_FPR)
+    assert cv.tier == TIER_UNATTESTED and "unavailable" in cv.detail
+
+
+def test_email_mismatch_is_noted_but_does_not_change_tier():
+    cv = classify_commit(_identity(), sig_status="G", signing_fingerprint=ROOT_FPR,
+                         committer_email="someone@else.com")
+    assert cv.tier == TIER_KEY_VERIFIED and not cv.email_matches and "not bound" in cv.detail

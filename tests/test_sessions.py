@@ -150,3 +150,32 @@ def test_constellation_with_no_cloud_key_or_sessions():
                      keys=[Key(fingerprint="r", fmt="ssh", role=ROLE_ROOT, stream=STREAM_COMPUTER)])
     c = constellation(ident, [])
     assert c.unified_key is None and c.members == []
+
+
+# --- freshness: an expired attestation is a stale witness, not a replayable one --
+
+def test_ttl_sets_an_expiry_and_a_nonce():
+    att = attest(account="x", session_ref="s", ttl_seconds=3600)
+    assert att.expires_at and att.expires_at > att.issued_at
+    assert att.nonce  # bound against replay
+
+
+def test_expired_attestation_is_unverified_even_if_signed():
+    s = Signer.generate()
+    att = attest(account="x", session_ref="s", issuer="iss", ttl_seconds=3600, signer=s)
+    fresh = verify_attestation(att)                     # now() < expiry
+    assert fresh.resolved is True
+    stale = verify_attestation(att, now="2099-01-01T00:00:00+00:00")
+    assert stale.resolved is None and "expired" in stale.detail
+
+
+def test_unexpired_signed_attestation_still_verifies():
+    s = Signer.generate()
+    att = attest(account="x", session_ref="s", issuer="iss", ttl_seconds=86400, signer=s)
+    assert verify_attestation(att, now="2000-01-01T00:00:00+00:00").resolved is True
+
+
+def test_nonce_is_unique_per_attestation():
+    a = attest(account="x", session_ref="s")
+    b = attest(account="x", session_ref="s")
+    assert a.nonce != b.nonce
