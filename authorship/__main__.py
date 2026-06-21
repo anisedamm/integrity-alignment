@@ -52,6 +52,7 @@ from .config import Config
 from .init import bookkeep, init_environment
 from .selfcheck import verify_self
 from .signal import compute_signal
+from .identity import Identity, verify_identity, classify_key, IDENTITY_FILE
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import disputed_ids, resweep
@@ -547,6 +548,20 @@ def cmd_streams(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_whoami(args: argparse.Namespace) -> int:
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - no identity bound yet")
+        return 1
+    print(identity.summary)
+    v = verify_identity(Ledger(args.ledger), args.root)
+    print("  " + v.summary)
+    for k in identity.keys:
+        tier, why = classify_key(identity, k.fingerprint)
+        print(f"  -> {tier}: {k.fmt}:{k.fingerprint}\n       {why}")
+    return 0 if v.ok else 1
+
+
 def cmd_gauge(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     text = _read(args.file)
@@ -761,6 +776,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     sm = sub.add_parser("streams", help="human vs mirror streams + their parallelism")
     sm.set_defaults(func=cmd_streams)
+
+    wi = sub.add_parser("whoami", help="show the identity bound to your keys (computer + cloud streams)")
+    wi.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    wi.set_defaults(func=cmd_whoami)
 
     ga = sub.add_parser("gauge", help="gauge an input: new? purpose? coherent? signal vs noise")
     ga.add_argument("file")

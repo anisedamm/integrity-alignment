@@ -1,0 +1,30 @@
+{
+  "id": "identity:anise",
+  "names": [
+    "anise.damm"
+  ],
+  "emails": [
+    "anise.damm@gmail.com"
+  ],
+  "accounts": [
+    "github:anisedamm"
+  ],
+  "keys": [
+    {
+      "fingerprint": "SHA256:060Jq8lZco2zmWw4p1gPJXVB1AZVJ31J55fzCGDOJAo",
+      "fmt": "ssh",
+      "role": "root",
+      "stream": "computer",
+      "note": "local SSH signing key (Mac), registered on GitHub - the computer stream",
+      "ratified": true
+    },
+    {
+      "fingerprint": "2CF97EF1261CD6BBD23DA9E0138BFE5FF0F994A1",
+      "fmt": "gpg",
+      "role": "delegated",
+      "stream": "cloud",
+      "note": "web-session delegated cloud key; pending GitHub registration + root ratification",
+      "ratified": false
+    }
+  ]
+}

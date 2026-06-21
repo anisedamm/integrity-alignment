@@ -839,6 +839,45 @@ The load-bearing constraint, carried from Step 39's refusals: it **places the
 work, never judges the person** — consented, self-owned, descriptive, never a
 gate. Recognising your work must never slide into modelling you.
 
+## Step 45 — The dual stream, made operational and recorded (first slice built)
+
+Step 44's sketch became code. The occasion was concrete: commits built in a web
+session showed **Unverified**, because signing needs the private key and the key
+(correctly) lives only on the author's computer. The cloud cannot hold the root
+key — so, exactly as the sketch said, it gets its **own** key.
+
+What shipped:
+
+- **`identity.py`** — binds a person to their keys across two streams. The
+  binding (`id → names / emails / accounts / keys`) lives in a published file
+  (`authorship_identity.json`) and is **attested in the ledger** as a
+  `kind="identity"` record (added to `NON_WORK_KINDS`): the chain holds the
+  binding's fingerprint, so it is tamper-evident the same way an imprinted
+  document is. `verify_identity` catches any drift between the file and its
+  attestation and reports whether a **root signature** has ratified it.
+- **Two streams, honest tiers.** Each key carries its `stream` (computer / cloud)
+  and `role` (root / delegated). `classify_key` places the signer in one of four
+  tiers, kept in **distinct words** so the weaker never wears the stronger's
+  clothes: `KEY-VERIFIED` (root key — custody proof) › `DELEGATED` (root-ratified
+  cloud key — proof as far as the delegation holds) › `PROPOSED` (a cloud key on
+  file, not yet ratified — account-attested at most) › `UNATTESTED`.
+- **The cloud key, operational.** SSH commit-signing was unavailable in the build
+  environment (`ssh-keygen` absent), so the delegated cloud key is a **GPG** key
+  generated in the session; the author keeps their SSH key as the *computer*
+  stream. Both register on the account; both verify. The author's identity is
+  recorded with the SSH root key as `KEY-VERIFIED` and the GPG cloud key as
+  `PROPOSED` until it is registered and root-ratified.
+- **`whoami`** reads it back — the dual stream, its verification, and each key's
+  tier, at a glance.
+
+The discipline held end to end: the cloud key is recorded as **proposed, not
+authorised** — the session cannot vote itself authority the root never gave (the
+anti-forgery rule from Step 7). Ratification is the human's act, with the root
+key, from the local stream. 262 tests; `audit` / `signal` / `anchor` green; the
+self-manifest re-baselined for the new module. The person-level recogniser and a
+verifiable `session:` anchor remain on the frontier (Step 44), deliberately left
+for later rather than half-built.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

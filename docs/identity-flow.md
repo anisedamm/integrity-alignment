@@ -1,12 +1,13 @@
 # Identity flow — recognising the person, not just believing the assertion
 
-> **Status: a sketch on the frontier — design recorded, not yet built.**
-> This is the design reasoning for a capability the framework does not yet have.
-> It is written in the order the ideas arrived, in the same register as its
-> companions ([`thought-flow.md`](thought-flow.md),
-> [`authorship-flow.md`](authorship-flow.md)) so the *why* exists before the code
-> does. When it is built, its steps graduate into the living
-> [`build-flow.md`](build-flow.md) journal and are imprinted like every other.
+> **Status: first slice built; the rest on the frontier.**
+> The dual identity, the two streams, the delegated cloud key and the honest
+> verification tiers are now in the code (`authorship/identity.py`, `whoami`,
+> build journal [Step 45](build-flow.md)). The **person-level recogniser** (§3)
+> and a verifiable **`session:` anchor** (§5, §7) remain design, marked below.
+> This document is the reasoning, in the order the ideas arrived, in the register
+> of its companions ([`thought-flow.md`](thought-flow.md),
+> [`authorship-flow.md`](authorship-flow.md)) — the *why* that came before the code.
 
 Those companion documents worked out two questions: *is a check a proxy for
 correctness?* and *whose work is this, and since when?* This one asks the
@@ -212,24 +213,28 @@ The mutual claim is true only when assertion and corroboration agree, and each
 row says exactly how far it reaches and no further — the cardinal rule, applied
 to identity itself.
 
-## 7. Where it would live — a sketch of the build (not yet built)
+## 7. Where it lives — what is built, and what is next
 
 In the same idiom, so it drops into the existing package rather than sitting
 beside it:
 
-- **`identity.py`** — mint / record / rotate identity claims; bind names, emails,
-  keys, account handles. The registry-of-self of §2.
-- **`recognise.py` (extended)** — recognise against an *identity's bound corpus*,
-  person-level, returning the same proxy-tiered result it already gives for works.
-- **`delegation.py`** (or `signing.py` extended) — authorize / record / revoke
-  delegated session keys; the delegation chain of §5.
-- **`sessions.py`** — capture the cloud-stream attestation (account, verified
-  email, session) as a witnessed anchor — a new `session:` scheme alongside
+- **`identity.py`** *(built — Step 45)* — bind names, emails, accounts and keys to
+  a minted id across the two streams; attest the binding in the ledger
+  (`kind="identity"`); `classify_key` into the honest tiers; `verify_identity` for
+  tamper-evidence and ratification. The registry-of-self of §2.
+- **`whoami`** *(built)* — read the binding back: the streams, the verification,
+  each key's tier.
+- **`recognise.py` (extend)** *(next)* — recognise against an *identity's bound
+  corpus*, person-level, returning the same proxy-tiered result it already gives
+  for works. The §3 corroboration signal; it stays a proxy, never proof.
+- **delegation, ratified** *(next)* — a root-signed attestation flips a cloud key
+  from `PROPOSED` to `DELEGATED`. The hook exists (`record_identity(...,
+  signer=root)`); what remains is the local ratification flow with the root key.
+- **`sessions.py` / a `session:` anchor** *(next)* — capture the cloud-stream
+  attestation (account, verified email, session) as a witnessed anchor alongside
   `git:` / `ots:` / `tsa:` in `anchors.py`, verified or honestly reported
   *unverified*, never faked.
-- **`signal.py` / `status` / `verify` (extended)** — an identity verdict tier per
-  record/commit; a `whoami` verb and an identity column in the dashboard.
-- **`proxy_registry.yaml`** — the recognition-as-identity confidence line is a
+- **`proxy_registry.yaml`** *(next, with the recogniser)* — the recognition-as-identity confidence line is a
   *sensitive, authored, calibrated* threshold (it could mis-identify a person), so
   it carries `requires_two_person` and a `review_due`, governed exactly like the
   auditor's own knobs (Step 6). A line that decides "this is them" must never rest

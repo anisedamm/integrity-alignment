@@ -1,0 +1,234 @@
+"""Identity: bind a person to their keys across two streams - computer and cloud.
+
+The chain proves a record exists; a signature (`signing.py`) proves a record is
+*yours* - but only where the private key lives. That leaves a gap the rest of the
+system keeps running into: work built in a **web/remote session** has no local
+key, so it cannot be signed as you, and it shows up unverified. The design
+reasoning is in `docs/identity-flow.md`; this module is its first concrete slice.
+
+The move is the one that document names: do not carry the root key into the cloud.
+Give the cloud its **own** key, and record both as two streams of one identity:
+
+  * **computer stream** - the key you hold locally (e.g. your SSH key). Custody:
+    a signature under it is *proof*.
+  * **cloud stream** - a **delegated** key that lives in the web environment,
+    scoped and revocable. A signature under it is proof *as far as the delegation
+    holds* - never the root key, never the same authority.
+
+A person carries two identifiers, like a student's name and number: the
+human-readable `author` name humans use, and a minted **system id** the framework
+uses. This module records the binding `id -> names / emails / accounts / keys`
+into a published file (`.authorship_identity.json`) and **attests it in the
+ledger** (a `kind="identity"` record holds the file's fingerprint, so the binding
+is tamper-evident the same way an imprinted document is).
+
+Two disciplines carried wholesale from the rest of the repo:
+
+  * **Proof vs. proxy.** A root-key signature is custody *proof*; a delegated-key
+    signature is proof only as far as the delegation holds; recognising your
+    *style* (a later step) is a *proxy*, never proof. `classify_key` keeps these
+    in different words so the weaker can never wear the stronger's clothes.
+  * **Place the work, never judge the person.** This binds keys a person *opts
+    into*; it is descriptive, never a gate. It does not model, rank, or steer a
+    person - the boundary Step 39 drew and refused to cross.
+
+Pure standard library.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .fingerprint import fingerprint
+from .ledger import IDENTITY_KIND, Ledger
+
+IDENTITY_FILE = "authorship_identity.json"
+
+# Which stream a key belongs to. The computer stream is custody you hold; the
+# cloud stream is a delegated key that lives in a remote environment.
+STREAM_COMPUTER = "computer"
+STREAM_CLOUD = "cloud"
+
+# A key's role within an identity. A root key *is* the identity; a delegated key
+# borrows a scoped, revocable slice of its authority.
+ROLE_ROOT = "root"
+ROLE_DELEGATED = "delegated"
+
+
+@dataclass
+class Key:
+    """One signing key bound to an identity, on one of the two streams."""
+
+    fingerprint: str
+    fmt: str                      # "ssh" | "gpg" - how a verifier checks it
+    role: str = ROLE_ROOT         # root (custody) | delegated (cloud)
+    stream: str = STREAM_COMPUTER  # computer | cloud
+    note: str = ""
+    # A delegated key is only *authorised* once the root has ratified it. Until
+    # then it is on file but proposed, not granted - so the cloud cannot quietly
+    # vote itself authority the root never gave (the doc's anti-forgery rule).
+    ratified: bool = False
+
+
+@dataclass
+class Identity:
+    """A person's minted system id and the bindings that resolve to it."""
+
+    id: str                       # the minted system id, e.g. "identity:anise"
+    names: list[str] = field(default_factory=list)     # the human identifiers
+    emails: list[str] = field(default_factory=list)
+    accounts: list[str] = field(default_factory=list)  # e.g. "github:anisedamm"
+    keys: list[Key] = field(default_factory=list)
+
+    def canonical(self) -> str:
+        """Stable JSON of the binding - what the ledger fingerprints and attests."""
+        return json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
+
+    def write(self, root: str | Path = ".") -> Path:
+        path = Path(root) / IDENTITY_FILE
+        path.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
+        return path
+
+    @classmethod
+    def read(cls, root: str | Path = ".") -> "Identity | None":
+        path = Path(root) / IDENTITY_FILE
+        if not path.exists():
+            return None
+        data = json.loads(path.read_text())
+        data["keys"] = [Key(**k) for k in data.get("keys", [])]
+        return cls(**data)
+
+    def key_by_fingerprint(self, fingerprint: str) -> Key | None:
+        for k in self.keys:
+            if k.fingerprint == fingerprint:
+                return k
+        return None
+
+    @property
+    def computer_keys(self) -> list[Key]:
+        return [k for k in self.keys if k.stream == STREAM_COMPUTER]
+
+    @property
+    def cloud_keys(self) -> list[Key]:
+        return [k for k in self.keys if k.stream == STREAM_CLOUD]
+
+    @property
+    def summary(self) -> str:
+        lines = [f"identity {self.id}"]
+        if self.names:
+            lines.append(f"  names:    {', '.join(self.names)}")
+        if self.emails:
+            lines.append(f"  emails:   {', '.join(self.emails)}")
+        if self.accounts:
+            lines.append(f"  accounts: {', '.join(self.accounts)}")
+        for k in self.keys:
+            tag = k.role if k.role == ROLE_ROOT else (
+                "delegated/ratified" if k.ratified else "delegated/proposed"
+            )
+            lines.append(
+                f"  key [{k.stream:8}] {tag:18} {k.fmt}:{k.fingerprint}"
+                + (f"  ({k.note})" if k.note else "")
+            )
+        return "\n".join(lines)
+
+
+def record_identity(
+    ledger: Ledger,
+    identity: Identity,
+    *,
+    author: str,
+    signer=None,
+    recorded_at: str | None = None,
+    external_anchor: str | None = None,
+) -> "object":
+    """Attest an identity binding in the ledger (tamper-evident, timestamped).
+
+    The ledger holds only the binding's *fingerprint*, exactly as it does for an
+    imprinted file - the readable binding lives in `authorship_identity.json`. Pass
+    `signer` (a `signing.Signer`, your **root** authorship key) to sign the
+    attestation: a root-signed identity record is the person's own ratification of
+    the binding, which is what lets a delegated key be trusted as authorised.
+    """
+    return ledger.register(
+        artifact_id=identity.id,
+        author=author,
+        title=f"Identity of {author}",
+        text=identity.canonical(),
+        kind=IDENTITY_KIND,
+        source="author",
+        external_anchor=external_anchor,
+        recorded_at=recorded_at,
+        signer=signer,
+    )
+
+
+@dataclass
+class IdentityVerification:
+    ok: bool
+    reason: str = ""
+    root_ratified: bool = False    # the latest attestation is signed by a key
+
+    @property
+    def summary(self) -> str:
+        if not self.ok:
+            return f"identity NOT verified: {self.reason}"
+        rat = "root-ratified" if self.root_ratified else "unratified (no root signature yet)"
+        return f"identity binding matches the ledger attestation - {rat}"
+
+
+def verify_identity(ledger: Ledger, root: str | Path = ".") -> IdentityVerification:
+    """Check the on-disk binding still matches its latest ledger attestation.
+
+    Tamper-evidence, not authority: it proves the published binding is the one the
+    chain recorded, and reports whether the attestation was root-signed. It does
+    not, on its own, prove the keys are the person's - that is what registering
+    them with a verifier (GitHub, an external anchor) and root-signing establish.
+    """
+    identity = Identity.read(root)
+    if identity is None:
+        return IdentityVerification(False, f"no {IDENTITY_FILE} on disk")
+    attestations = [r for r in ledger.records
+                    if r.kind == IDENTITY_KIND and r.id == identity.id]
+    if not attestations:
+        return IdentityVerification(False, f"no ledger attestation for {identity.id}")
+    latest = attestations[-1]
+    expected = fingerprint(identity.canonical()).content_hash
+    if expected != latest.content_hash:
+        return IdentityVerification(
+            False, f"binding for {identity.id} differs from its ledger attestation "
+            f"(content hash mismatch) - the file or the record changed"
+        )
+    return IdentityVerification(True, root_ratified=bool(latest.author_signature))
+
+
+# Verification tiers for the key that signed a commit, strongest first. The words
+# are kept distinct on purpose: only the root key earns "custody"; a delegated key
+# is trusted only as far as its delegation; an unknown key earns nothing.
+TIER_KEY_VERIFIED = "KEY-VERIFIED"   # root key (computer stream) - custody proof
+TIER_DELEGATED = "DELEGATED"         # root-ratified delegated (cloud) key
+TIER_PROPOSED = "PROPOSED"           # delegated key on file but not yet ratified
+TIER_UNATTESTED = "UNATTESTED"       # not bound to this identity
+
+
+def classify_key(identity: Identity, fingerprint: str) -> tuple[str, str]:
+    """Place the key that signed something in an honest verification tier.
+
+    Returns ``(tier, explanation)``. This *describes* how far the signature
+    reaches; it never gates - a low tier withholds a claim, it does not bar work.
+    """
+    key = identity.key_by_fingerprint(fingerprint)
+    if key is None:
+        return (TIER_UNATTESTED, "not a key bound to this identity")
+    if key.role == ROLE_ROOT:
+        return (TIER_KEY_VERIFIED,
+                "signed by a root key (computer stream) - custody proof when the "
+                "signature verifies")
+    if key.ratified:
+        return (TIER_DELEGATED,
+                "signed by a root-ratified delegated key (cloud stream) - proof as "
+                "far as the delegation holds, never the root key itself")
+    return (TIER_PROPOSED,
+            "a delegated key on file but not yet root-ratified - account-attested "
+            "at most, not custody")

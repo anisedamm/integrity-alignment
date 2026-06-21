@@ -4,14 +4,14 @@ This document is a tamper-evident, timestamped record of original
 authorship. It is published openly: the goal is to establish priority
 *and* keep the information available to science, not to hide it.
 
-- generated_at: `2026-06-18T23:04:27.016539+00:00`
-- records: **6**
-- chain head hash: `f259e4248afb61144f6bed0be39e91e38a432c69e1ae143357ecaa385c07c0dc`
+- generated_at: `2026-06-21T06:33:25.308022+00:00`
+- records: **7**
+- chain head hash: `d2f5e93eaa022a3f73a5aa59def2531c21524fedb1b266171f858aa7ef8b4a30`
 - chain status: **intact**
-- signatures: **0/6** valid
+- signatures: **0/7** valid
 - standing: **all active**
 - corpus coherence: **0.80** (4/5 in one web; 2 component(s)); islands: ['information-readme']
-- information types: data×1, text×5
+- information types: data×1, text×5, unknown×1
 - streams: human×3, mirror×0, collaboration×3 (parallelism 1.00)
 - signing: none yet. Run `python -m authorship keygen` then re-imprint with `--sign` to make records provably yours.
 
@@ -27,6 +27,7 @@ TSA) to turn 'recorded' into real-world provable 'recorded by this date'.
 | 3 | `build-flow` | Build flow | anise.damm | collaboration | reasoning | CC-BY | 2026-06-16T22:22:21.016082+00:00 | `ffe4f0686a11...` | — | 0.00/0 | `git:1539cef0be8339a5a3038816584b4e4f27e64623` |
 | 4 | `concept-units` | Concept units of elementary algebra | anise.damm | author | data | — | 2026-06-17T03:33:08.900041+00:00 | `90fe729b6fea...` | — | 0.00/0 | `git:941d0eaf0f95fe1cfe08d478bc07279768d5cbf7` |
 | 5 | `build-flow` | Build flow | anise.damm | collaboration | reasoning | — | 2026-06-18T23:04:26.887729+00:00 | `17a664e18bb9...` | — | 0.00/0 | `git:9bd841ecc91dd5caf71028bafc5d2c6c1e805e5e` |
+| 6 | `identity:anise` | Identity of anise.damm | anise.damm | author | identity | — | 2026-06-21T06:33:25.307429+00:00 | `525396f3d80a...` | — | — | `—` |
 
 ## How to verify
 

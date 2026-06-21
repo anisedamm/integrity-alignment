@@ -1,0 +1,161 @@
+"""Tests for the dual-stream identity: binding a person to their keys.
+
+The computer stream is custody you hold; the cloud stream is a delegated key that
+lives in a web environment. These check the binding round-trips, that the ledger
+attestation is tamper-evident, that a delegated key is only trusted once ratified,
+and that the verification tiers keep proof and proxy in different words.
+"""
+
+from __future__ import annotations
+
+from authorship import (
+    Identity,
+    Key,
+    Ledger,
+    Signer,
+    record_identity,
+    verify_identity,
+    classify_key,
+    IDENTITY_KIND,
+    ROLE_ROOT,
+    ROLE_DELEGATED,
+    STREAM_COMPUTER,
+    STREAM_CLOUD,
+    TIER_KEY_VERIFIED,
+    TIER_DELEGATED,
+    TIER_PROPOSED,
+    TIER_UNATTESTED,
+)
+
+
+def _identity() -> Identity:
+    return Identity(
+        id="identity:anise",
+        names=["anise.damm"],
+        emails=["anise.damm@gmail.com"],
+        accounts=["github:anisedamm"],
+        keys=[
+            Key(fingerprint="SHA256:rootkeyfingerprint", fmt="ssh",
+                role=ROLE_ROOT, stream=STREAM_COMPUTER, note="local SSH key"),
+            Key(fingerprint="GPGFPR123", fmt="gpg",
+                role=ROLE_DELEGATED, stream=STREAM_CLOUD, note="web session key"),
+        ],
+    )
+
+
+def _ledger(tmp_path) -> Ledger:
+    return Ledger(tmp_path / "ledger.jsonl")
+
+
+# --- The binding file -----------------------------------------------------
+
+def test_identity_write_read_roundtrip(tmp_path):
+    ident = _identity()
+    ident.write(tmp_path)
+    loaded = Identity.read(tmp_path)
+    assert loaded is not None
+    assert loaded.id == ident.id
+    assert loaded.emails == ["anise.damm@gmail.com"]
+    assert [k.fingerprint for k in loaded.keys] == [k.fingerprint for k in ident.keys]
+    assert all(isinstance(k, Key) for k in loaded.keys)
+
+
+def test_read_missing_identity_is_none(tmp_path):
+    assert Identity.read(tmp_path) is None
+
+
+def test_streams_partition_keys(tmp_path):
+    ident = _identity()
+    assert [k.stream for k in ident.computer_keys] == [STREAM_COMPUTER]
+    assert [k.stream for k in ident.cloud_keys] == [STREAM_CLOUD]
+
+
+# --- The ledger attestation (tamper-evidence) -----------------------------
+
+def test_record_identity_is_a_non_work_metadata_record(tmp_path):
+    led = _ledger(tmp_path)
+    ident = _identity()
+    rec = record_identity(led, ident, author="anise.damm")
+    assert rec.kind == IDENTITY_KIND
+    assert rec.id == "identity:anise"
+    # the binding's fingerprint is what the chain holds, not the raw binding
+    assert rec.content_hash
+
+
+def test_verify_identity_matches_then_detects_tamper(tmp_path):
+    led = _ledger(tmp_path)
+    ident = _identity()
+    ident.write(tmp_path)
+    record_identity(led, ident, author="anise.damm")
+
+    v = verify_identity(led, tmp_path)
+    assert v.ok and not v.root_ratified
+
+    # alter the on-disk binding after it was attested -> mismatch is caught
+    tampered = Identity.read(tmp_path)
+    tampered.emails.append("impostor@example.com")
+    tampered.write(tmp_path)
+    v2 = verify_identity(led, tmp_path)
+    assert not v2.ok and "differs" in v2.reason
+
+
+def test_verify_identity_without_disk_or_attestation(tmp_path):
+    led = _ledger(tmp_path)
+    assert not verify_identity(led, tmp_path).ok           # no file on disk
+    _identity().write(tmp_path)
+    assert not verify_identity(led, tmp_path).ok           # file but no attestation
+
+
+def test_root_signed_attestation_reports_ratified(tmp_path):
+    led = _ledger(tmp_path)
+    ident = _identity()
+    ident.write(tmp_path)
+    record_identity(led, ident, author="anise.damm", signer=Signer.generate())
+    v = verify_identity(led, tmp_path)
+    assert v.ok and v.root_ratified
+    assert led.verify().ok and led.verify().signed == 1
+
+
+def test_latest_attestation_wins_after_rebinding(tmp_path):
+    led = _ledger(tmp_path)
+    ident = _identity()
+    ident.write(tmp_path)
+    record_identity(led, ident, author="anise.damm")
+    # add a key, re-write, re-attest: the newest attestation must match the file
+    ident.keys.append(Key(fingerprint="GPGFPR456", fmt="gpg",
+                          role=ROLE_DELEGATED, stream=STREAM_CLOUD))
+    ident.write(tmp_path)
+    record_identity(led, ident, author="anise.damm")
+    assert verify_identity(led, tmp_path).ok
+
+
+# --- Verification tiers (proof vs proxy, kept in different words) ----------
+
+def test_classify_root_key_is_custody():
+    ident = _identity()
+    tier, why = classify_key(ident, "SHA256:rootkeyfingerprint")
+    assert tier == TIER_KEY_VERIFIED and "custody" in why
+
+
+def test_classify_unratified_delegate_is_proposed_not_custody():
+    ident = _identity()                       # delegated key starts unratified
+    tier, why = classify_key(ident, "GPGFPR123")
+    assert tier == TIER_PROPOSED and "not custody" in why
+
+
+def test_classify_ratified_delegate_is_delegated():
+    ident = _identity()
+    ident.key_by_fingerprint("GPGFPR123").ratified = True
+    tier, why = classify_key(ident, "GPGFPR123")
+    assert tier == TIER_DELEGATED and "never the root key" in why
+
+
+def test_classify_unknown_key_is_unattested():
+    tier, why = classify_key(_identity(), "not-a-bound-key")
+    assert tier == TIER_UNATTESTED
+
+
+def test_tiers_are_distinct_words():
+    # the discipline: each tier is its own word so a weaker cannot wear a
+    # stronger's clothes
+    assert len({TIER_KEY_VERIFIED, TIER_DELEGATED, TIER_PROPOSED, TIER_UNATTESTED}) == 4

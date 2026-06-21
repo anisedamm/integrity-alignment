@@ -739,6 +739,7 @@ python -m authorship anchor                         # verify each record's exter
 python -m authorship ots-stamp                       # anchor the head to Bitcoin time (OpenTimestamps; needs network)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
 python -m authorship streams                         # human vs mirror streams + parallelism
+python -m authorship whoami                          # the identity bound to your keys (computer + cloud streams)
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
 python -m authorship trace <record-id>               # the thread: ancestors + descendants
 python -m authorship find --source mirror --type code  # filter the record by any attribute
