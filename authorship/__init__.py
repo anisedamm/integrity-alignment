@@ -100,6 +100,15 @@ from .sessions import (
     SESSION_FILE,
     SESSIONS_LOG,
 )
+from .did import (
+    did_key,
+    did_key_to_public,
+    did_document,
+    issue_credential,
+    verify_credential,
+    b58encode,
+    b58decode,
+)
 from .transcript import (
     journey,
     journey_summary,
@@ -355,4 +364,12 @@ __all__ = [
     "load_sessions",
     "SESSION_FILE",
     "SESSIONS_LOG",
+    # interop: DID + Verifiable Credentials (open backing for standard tooling)
+    "did_key",
+    "did_key_to_public",
+    "did_document",
+    "issue_credential",
+    "verify_credential",
+    "b58encode",
+    "b58decode",
 ]

@@ -651,6 +651,23 @@ def cmd_constellation(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_did(args: argparse.Namespace) -> int:
+    from .did import did_document, did_key
+    from pathlib import Path as _Path
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - mint an identity first")
+        return 1
+    key_path = _Path(args.root) / args.key if not _Path(args.key).is_absolute() else _Path(args.key)
+    if not key_path.exists():
+        print(f"no Ed25519 key at {key_path} - run `python -m authorship keygen` to mint a did:key")
+        return 1
+    pub = Signer.load(key_path).public_key_hex
+    print(f"did: {did_key(pub)}")
+    print(json.dumps(did_document(identity, pub), indent=2))
+    return 0
+
+
 def cmd_verify_commit(args: argparse.Namespace) -> int:
     import subprocess
     identity = Identity.read(args.root)
@@ -850,6 +867,11 @@ def build_parser() -> argparse.ArgumentParser:
     vc2.add_argument("--repo", default=".", help="git repo to read the commit from")
     vc2.add_argument("--root", default=".", help="directory holding authorship_identity.json")
     vc2.set_defaults(func=cmd_verify_commit)
+
+    dd = sub.add_parser("did", help="express the identity as a did:key + DID Document (W3C interop)")
+    dd.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    dd.add_argument("--key", default=DEFAULT_KEY, help=f"Ed25519 key to derive the did:key from (default {DEFAULT_KEY})")
+    dd.set_defaults(func=cmd_did)
 
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")

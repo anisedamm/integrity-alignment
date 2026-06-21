@@ -998,6 +998,35 @@ current proof - the "say exactly how far it reaches" rule, applied to time.
 says - in its own honest tiers - whether a commit is verifiably yours and through
 which stream. Still open, drop-in, neutral.
 
+## Step 51 — Interop: the identity as a DID, its attestations as Verifiable Credentials
+
+For the framework to be the open backing it claims to be, a *stranger* must be able to
+verify a claim without running this package. So the same facts are re-dressed in the
+world's vocabulary for decentralized identity - no new trust, just standard clothing
+(`did.py`, the `did` CLI; reasoning in [`interop-flow.md`](interop-flow.md)).
+
+- **`did:key`** - the public identifier, with the Ed25519 key encoded *into* it
+  (multicodec `ed25519-pub` + base58btc). Self-certifying: `did_key` mints it,
+  `did_key_to_public` recovers the key, so a credential verifies from the DID alone.
+  The minted DID comes out `did:key:z6Mk...` - the standard Ed25519 prefix.
+- **DID Document** - the binding in standard shape: the Ed25519 key as a full
+  `Ed25519VerificationKey2020`, the git keys linked by fingerprint (honestly, since
+  the binding stores fingerprints, not full keys).
+- **Verifiable Credentials** - any attestation wrapped as a VC and signed; the issuer
+  defaults to the signer's own `did:key`, so `verify_credential` needs only the
+  credential. The portable certificate (Step 29), in the standard others read.
+
+Two honesty gaps named, not hidden: the proof is Ed25519 over **canonical JSON**, not
+strict JSON-LD/URDNA2015 (so it interoperates with verifiers sharing that
+canonicalization - stated, not implied); and the **keyless issuer** (Sigstore / OIDC
+short-lived certs - the natural cloud-stream issuer that would dissolve the persisted-
+key tradeoff) needs network + an IdP, so it is left a **dormant** hook like the OTS
+anchor (Step 36), never faked offline.
+
+307 tests. It changes the format, never the trust: a DID is only as good as its key, a
+VC only as good as its proof and shared canonicalization, a proxy still a proxy. The
+backing now speaks the open standard while staying exactly as honest as before.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced
