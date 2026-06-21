@@ -805,6 +805,40 @@ by this journal — so the new work does not merely sit in the code but enters t
 the framework's own latest standing. The system documents its own growth under its
 own rules; the map stays authored, never fabricated.
 
+## Step 44 (sketch — on the frontier, not yet built) — The signal identifier and the dual-stream identity
+
+Unlike Steps 0–43, this is **design recorded ahead of build** — the repo's own
+`frontier` turned on its own roadmap. It is not yet implemented or imprinted; when
+it is built it becomes a normal imprinted step. The full reasoning is in
+[`identity-flow.md`](identity-flow.md); the kernel:
+
+The framework proves authorship two ways — the `author` *attestation* ("this is
+mine") and an Ed25519 *signature* (proof, but only where the private key lives).
+That leaves identity **one-sided** (the human asserts; nothing on the system's
+side independently agrees), **custody-bound** (provable only on the computer that
+holds the key, so web-session work shows Unverified), and bound to **works, not a
+person**. The sketch closes all three:
+
+- **A minted system-id beside the human name** — the "student number" to the
+  `author` "name": a `kind:"identity"` claim binding id → names/emails → keys
+  (root + delegated) → account handles, owned and revocable by the person.
+- **Mutual identity as a product** — `identity = assertion(person) ×
+  corroboration(system)`, the same shape as `signal`. The person signs the claim;
+  the system *independently* corroborates from recognition (`recognise.py` turned
+  on the person), stream parallelism (`streams.py`), and the account channel.
+  Recognition stays a **proxy, never proof** — the discipline inherited verbatim.
+- **The dual stream — cloud and computer** — custody (the local key: proof,
+  absent in web) and account (the platform's session attestation: a witness whose
+  binding you do not control, exactly like a `git:` anchor's clock). Verification
+  becomes a tier — KEY-VERIFIED / ACCOUNT-ATTESTED / UNATTESTED — and a
+  **delegated session key** (cloud key ≠ root key, pinned to the id by a recorded
+  delegation chain) makes web-built commits Verifiable without the root key ever
+  leaving the computer.
+
+The load-bearing constraint, carried from Step 39's refusals: it **places the
+work, never judges the person** — consented, self-owned, descriptive, never a
+gate. Recognising your work must never slide into modelling you.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

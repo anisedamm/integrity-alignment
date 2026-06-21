@@ -769,6 +769,9 @@ is blocked (it then reports so and fakes nothing). `created_claimed` is the
 author's unverified assertion; `recorded_at` is what the chain attests. The design reasoning is in
 [`docs/authorship-flow.md`](docs/authorship-flow.md); the step-by-step build
 journal — a living document, imprinted alongside the code — is in
-[`docs/build-flow.md`](docs/build-flow.md).
+[`docs/build-flow.md`](docs/build-flow.md). A design sketch on the frontier —
+recognising the person, not just the assertion, and folding commit verification
+into web sessions via a dual-stream (cloud + computer) identity — is in
+[`docs/identity-flow.md`](docs/identity-flow.md).
 
 The package is **pure standard library** — it adds no dependencies to the repo.
