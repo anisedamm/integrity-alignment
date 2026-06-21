@@ -227,9 +227,10 @@ beside it:
 - **`recognise.py` (extend)** *(next)* — recognise against an *identity's bound
   corpus*, person-level, returning the same proxy-tiered result it already gives
   for works. The §3 corroboration signal; it stays a proxy, never proof.
-- **delegation, ratified** *(next)* — a root-signed attestation flips a cloud key
-  from `PROPOSED` to `DELEGATED`. The hook exists (`record_identity(...,
-  signer=root)`); what remains is the local ratification flow with the root key.
+- **delegation, ratified** *(built — Step 46)* — `ratify` root-signs the binding
+  and flips a cloud key from `PROPOSED` to `DELEGATED`; `effective_tier` refuses to
+  show DELEGATED unless the latest attestation really is root-signed, so the flag
+  cannot out-run its signature.
 - **`sessions.py` / a `session:` anchor** *(next)* — capture the cloud-stream
   attestation (account, verified email, session) as a witnessed anchor alongside
   `git:` / `ots:` / `tsa:` in `anchors.py`, verified or honestly reported

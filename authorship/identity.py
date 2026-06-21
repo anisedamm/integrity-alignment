@@ -232,3 +232,58 @@ def classify_key(identity: Identity, fingerprint: str) -> tuple[str, str]:
     return (TIER_PROPOSED,
             "a delegated key on file but not yet root-ratified - account-attested "
             "at most, not custody")
+
+
+def ratify(
+    ledger: Ledger,
+    identity: Identity,
+    *,
+    root_signer,
+    author: str | None = None,
+    root: str | Path = ".",
+    delegates: list[str] | None = None,
+    recorded_at: str | None = None,
+) -> "object":
+    """Root-ratify delegated keys - the act that flips PROPOSED -> DELEGATED.
+
+    A delegated (cloud) key is trusted only once the **root** has authorised it.
+    This marks the named delegated keys (or all of them) as ratified, rewrites the
+    binding, and records a **root-signed** attestation of it - so the authority is
+    the root's own signature, not a flag the cloud set for itself. Run it where the
+    root key lives (your computer), never from a delegated environment.
+    """
+    targets = set(delegates) if delegates else {
+        k.fingerprint for k in identity.keys if k.role == ROLE_DELEGATED
+    }
+    touched = [k for k in identity.keys
+               if k.role == ROLE_DELEGATED and k.fingerprint in targets]
+    if not touched:
+        raise ValueError("no delegated keys to ratify in this identity")
+    for k in touched:
+        k.ratified = True
+    identity.write(root)
+    return record_identity(
+        ledger,
+        identity,
+        author=author or (identity.names[0] if identity.names else identity.id),
+        signer=root_signer,
+        recorded_at=recorded_at,
+    )
+
+
+def effective_tier(
+    identity: Identity, fingerprint: str, *, root_ratified: bool
+) -> tuple[str, str]:
+    """Like `classify_key`, but honest about the ledger: a delegated key counts as
+    DELEGATED only when the binding's latest attestation is actually root-signed.
+
+    A `ratified` flag with no root signature behind it is downgraded to PROPOSED,
+    so the flag can never out-run the signature that is supposed to back it - the
+    same anti-Goodhart move the whole repo runs on, applied to identity.
+    """
+    tier, why = classify_key(identity, fingerprint)
+    if tier == TIER_DELEGATED and not root_ratified:
+        return (TIER_PROPOSED,
+                "marked ratified but the latest attestation is not root-signed - "
+                "treated as proposed until the root signs it")
+    return (tier, why)

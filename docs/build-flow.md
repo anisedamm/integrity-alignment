@@ -878,6 +878,24 @@ self-manifest re-baselined for the new module. The person-level recogniser and a
 verifiable `session:` anchor remain on the frontier (Step 44), deliberately left
 for later rather than half-built.
 
+## Step 46 — Ratification: the root authorises the cloud key (PROPOSED → DELEGATED)
+
+Step 45 left the cloud key honestly **proposed**: on file, but not yet authorised.
+This closes that loop with the act the doc reserved for the human — `ratify`. Run
+where the root key lives (your computer), it marks the named delegated keys
+ratified, rewrites the binding, and records a **root-signed** attestation of it.
+Authority is the root's own signature, not a flag the cloud set for itself.
+
+The honesty is structural, not promised. Because the `ratified` flags are part of
+the binding the attestation hashes and signs, a flag cannot be flipped without a
+new attestation — and `effective_tier` downgrades any "ratified" key to PROPOSED
+unless the latest attestation is actually root-signed, so the flag can never
+out-run the signature meant to back it (the repo's anti-Goodhart move, applied to
+identity). `whoami` now reads through `effective_tier`; a `ratify` CLI verb drives
+it and refreshes the manifest. The two-stream picture is now complete end to end:
+computer/custody, cloud/proposed, and cloud/ratified, each in its own honest word.
+267 tests; the loop from "this is the cloud's key" to "the root says so" is closed.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

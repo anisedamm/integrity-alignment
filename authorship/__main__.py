@@ -52,7 +52,13 @@ from .config import Config
 from .init import bookkeep, init_environment
 from .selfcheck import verify_self
 from .signal import compute_signal
-from .identity import Identity, verify_identity, classify_key, IDENTITY_FILE
+from .identity import (
+    Identity,
+    verify_identity,
+    effective_tier,
+    ratify,
+    IDENTITY_FILE,
+)
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import disputed_ids, resweep
@@ -557,9 +563,29 @@ def cmd_whoami(args: argparse.Namespace) -> int:
     v = verify_identity(Ledger(args.ledger), args.root)
     print("  " + v.summary)
     for k in identity.keys:
-        tier, why = classify_key(identity, k.fingerprint)
+        tier, why = effective_tier(identity, k.fingerprint, root_ratified=v.root_ratified)
         print(f"  -> {tier}: {k.fmt}:{k.fingerprint}\n       {why}")
     return 0 if v.ok else 1
+
+
+def cmd_ratify(args: argparse.Namespace) -> int:
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - nothing to ratify")
+        return 1
+    ledger = Ledger(args.ledger)
+    signer = Signer.load(args.key)
+    rec = ratify(
+        ledger, identity,
+        root_signer=signer,
+        author=args.author,
+        root=args.root,
+        delegates=_parents(args.delegate) or None,
+    )
+    write_manifest(ledger, args.manifest)   # keep the published record current
+    print(f"ratified {rec.id}: root-signed at {rec.recorded_at}; manifest refreshed")
+    print("  " + verify_identity(ledger, args.root).summary)
+    return 0
 
 
 def cmd_gauge(args: argparse.Namespace) -> int:
@@ -780,6 +806,14 @@ def build_parser() -> argparse.ArgumentParser:
     wi = sub.add_parser("whoami", help="show the identity bound to your keys (computer + cloud streams)")
     wi.add_argument("--root", default=".", help="directory holding authorship_identity.json")
     wi.set_defaults(func=cmd_whoami)
+
+    ra = sub.add_parser("ratify", help="root-sign your identity to authorise its delegated (cloud) keys")
+    ra.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    ra.add_argument("--key", default=DEFAULT_KEY, help=f"your root private key (default {DEFAULT_KEY})")
+    ra.add_argument("--author", help="owner name (defaults to the identity's first name)")
+    ra.add_argument("--delegate", help="comma-separated delegate fingerprints (default: all)")
+    ra.add_argument("--manifest", default="MANIFEST.md", help="manifest to refresh after ratifying")
+    ra.set_defaults(func=cmd_ratify)
 
     ga = sub.add_parser("gauge", help="gauge an input: new? purpose? coherent? signal vs noise")
     ga.add_argument("file")

@@ -8,6 +8,8 @@ and that the verification tiers keep proof and proxy in different words.
 
 from __future__ import annotations
 
+import pytest
+
 from authorship import (
     Identity,
     Key,
@@ -16,6 +18,8 @@ from authorship import (
     record_identity,
     verify_identity,
     classify_key,
+    effective_tier,
+    ratify,
     IDENTITY_KIND,
     ROLE_ROOT,
     ROLE_DELEGATED,
@@ -159,3 +163,57 @@ def test_tiers_are_distinct_words():
     # the discipline: each tier is its own word so a weaker cannot wear a
     # stronger's clothes
     assert len({TIER_KEY_VERIFIED, TIER_DELEGATED, TIER_PROPOSED, TIER_UNATTESTED}) == 4
+
+
+# --- Ratification: the root authorises a delegated key (PROPOSED -> DELEGATED) --
+
+def test_ratify_root_signs_and_promotes_delegate(tmp_path):
+    led = _ledger(tmp_path)
+    ident = _identity()
+    ident.write(tmp_path)
+    record_identity(led, ident, author="anise.damm")          # proposed, unsigned
+
+    root = Signer.generate()
+    ratify(led, ident, root_signer=root, root=tmp_path)
+
+    # the delegate is now ratified, the new attestation is root-signed
+    assert ident.key_by_fingerprint("GPGFPR123").ratified
+    v = verify_identity(led, tmp_path)
+    assert v.ok and v.root_ratified
+    assert effective_tier(ident, "GPGFPR123", root_ratified=v.root_ratified)[0] == TIER_DELEGATED
+
+
+def test_ratify_only_named_delegates(tmp_path):
+    led = _ledger(tmp_path)
+    ident = _identity()
+    ident.keys.append(Key(fingerprint="GPGFPR456", fmt="gpg",
+                          role=ROLE_DELEGATED, stream=STREAM_CLOUD))
+    ident.write(tmp_path)
+    ratify(led, ident, root_signer=Signer.generate(), root=tmp_path,
+           delegates=["GPGFPR123"])
+    assert ident.key_by_fingerprint("GPGFPR123").ratified
+    assert not ident.key_by_fingerprint("GPGFPR456").ratified
+
+
+def test_ratify_with_no_delegates_raises(tmp_path):
+    led = _ledger(tmp_path)
+    ident = Identity(id="identity:x", names=["x"],
+                     keys=[Key(fingerprint="r", fmt="ssh", role=ROLE_ROOT)])
+    ident.write(tmp_path)
+    with pytest.raises(ValueError):
+        ratify(led, ident, root_signer=Signer.generate(), root=tmp_path)
+
+
+def test_effective_tier_downgrades_unsigned_ratified_claim():
+    # a 'ratified' flag with no root signature behind it must not read as DELEGATED
+    ident = _identity()
+    ident.key_by_fingerprint("GPGFPR123").ratified = True
+    assert classify_key(ident, "GPGFPR123")[0] == TIER_DELEGATED            # binding claims it
+    tier, why = effective_tier(ident, "GPGFPR123", root_ratified=False)     # ledger disagrees
+    assert tier == TIER_PROPOSED and "not root-signed" in why
+
+
+def test_effective_tier_leaves_root_key_alone():
+    ident = _identity()
+    assert effective_tier(ident, "SHA256:rootkeyfingerprint",
+                          root_ratified=False)[0] == TIER_KEY_VERIFIED
