@@ -8,6 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:   # allow manual runs (commits pushed by an app token do not auto-trigger CI)
 
 jobs:
   test:
