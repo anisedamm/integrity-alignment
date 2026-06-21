@@ -72,6 +72,24 @@ def verify_anchor(anchor: str, repo: str = ".") -> AnchorStatus:
         except ImportError:
             detail = "ots: install 'opentimestamps' to verify the Bitcoin attestation"
         return AnchorStatus(anchor, scheme, None, ref, detail)
+    if scheme == "session":
+        # the cloud stream's account-attestation: verified to its issuer if signed,
+        # honestly reported unverified if not - never the custody a key gives.
+        from pathlib import Path
+
+        from .sessions import SessionAttestation, verify_attestation
+
+        path = Path(ref)
+        if not path.is_absolute() and not path.exists():
+            path = Path(repo) / ref
+        try:
+            att = SessionAttestation.read(path)
+        except (FileNotFoundError, OSError):
+            return AnchorStatus(anchor, scheme, False, None, "session attestation file not found")
+        except (ValueError, TypeError):
+            return AnchorStatus(anchor, scheme, False, None, "malformed session attestation")
+        v = verify_attestation(att)
+        return AnchorStatus(anchor, scheme, v.resolved, v.timestamp, v.detail)
     return AnchorStatus(
         anchor, scheme, None, None,
         f"{scheme}: external witness not verifiable in this environment",

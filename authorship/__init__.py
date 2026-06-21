@@ -17,7 +17,7 @@ docs/build-flow.md.
 """
 
 from .fingerprint import Fingerprint, fingerprint, fingerprint_bytes, jaccard, normalize, shingles
-from .ledger import AuthorshipRecord, ChainVerification, Ledger
+from .ledger import AuthorshipRecord, ChainVerification, Ledger, IDENTITY_KIND
 from .recognise import (
     Attribution,
     Recogniser,
@@ -90,6 +90,25 @@ from .lineage import lineage_trace, LineageTrace
 from .query import query_records
 from .federation import federate, FederationDiff, SharedItem
 from .otstamp import stamp_digest, stamp_head, write_proof, StampResult, DEFAULT_CALENDARS
+from .sessions import (
+    SessionAttestation,
+    SessionVerification,
+    attest,
+    verify_attestation,
+    append_session,
+    load_sessions,
+    SESSION_FILE,
+    SESSIONS_LOG,
+)
+from .did import (
+    did_key,
+    did_key_to_public,
+    did_document,
+    issue_credential,
+    verify_credential,
+    b58encode,
+    b58decode,
+)
 from .transcript import (
     journey,
     journey_summary,
@@ -101,6 +120,37 @@ from .transcript import (
 )
 from .init import init_environment, bookkeep, install_precommit_hook, InitReport
 from .signing import Signer, verify_signature, SIG_ALG
+from .identity import (
+    Identity,
+    Key,
+    record_identity,
+    verify_identity,
+    classify_key,
+    effective_tier,
+    classify_commit,
+    ratify,
+    corroborate_identity,
+    unified_session_key,
+    constellation,
+    IdentityVerification,
+    IdentityCorroboration,
+    CommitVerification,
+    Constellation,
+    ConstellationMember,
+    CORROBORATED,
+    WEAK,
+    UNCORROBORATED,
+    TIER_KEY_VERIFIED,
+    TIER_DELEGATED,
+    TIER_PROPOSED,
+    TIER_UNATTESTED,
+    TIER_BROKEN,
+    IDENTITY_FILE,
+    ROLE_ROOT,
+    ROLE_DELEGATED,
+    STREAM_COMPUTER,
+    STREAM_CLOUD,
+)
 from .licenses import (
     compose_license,
     normalize_license,
@@ -178,6 +228,37 @@ __all__ = [
     "Signer",
     "verify_signature",
     "SIG_ALG",
+    # identity: bind a person to their keys across two streams (computer + cloud)
+    "Identity",
+    "Key",
+    "record_identity",
+    "verify_identity",
+    "classify_key",
+    "effective_tier",
+    "classify_commit",
+    "ratify",
+    "corroborate_identity",
+    "unified_session_key",
+    "constellation",
+    "IdentityVerification",
+    "IdentityCorroboration",
+    "CommitVerification",
+    "Constellation",
+    "ConstellationMember",
+    "TIER_BROKEN",
+    "CORROBORATED",
+    "WEAK",
+    "UNCORROBORATED",
+    "IDENTITY_KIND",
+    "IDENTITY_FILE",
+    "ROLE_ROOT",
+    "ROLE_DELEGATED",
+    "STREAM_COMPUTER",
+    "STREAM_CLOUD",
+    "TIER_KEY_VERIFIED",
+    "TIER_DELEGATED",
+    "TIER_PROPOSED",
+    "TIER_UNATTESTED",
     # licensing (rights: what others may do with it)
     "compose_license",
     "normalize_license",
@@ -274,4 +355,21 @@ __all__ = [
     "write_proof",
     "StampResult",
     "DEFAULT_CALENDARS",
+    # session anchors (the cloud stream's account-attestation as a witness)
+    "SessionAttestation",
+    "SessionVerification",
+    "attest",
+    "verify_attestation",
+    "append_session",
+    "load_sessions",
+    "SESSION_FILE",
+    "SESSIONS_LOG",
+    # interop: DID + Verifiable Credentials (open backing for standard tooling)
+    "did_key",
+    "did_key_to_public",
+    "did_document",
+    "issue_credential",
+    "verify_credential",
+    "b58encode",
+    "b58decode",
 ]

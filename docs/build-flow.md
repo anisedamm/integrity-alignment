@@ -805,6 +805,228 @@ by this journal — so the new work does not merely sit in the code but enters t
 the framework's own latest standing. The system documents its own growth under its
 own rules; the map stays authored, never fabricated.
 
+## Step 44 (sketch — on the frontier, not yet built) — The signal identifier and the dual-stream identity
+
+Unlike Steps 0–43, this is **design recorded ahead of build** — the repo's own
+`frontier` turned on its own roadmap. It is not yet implemented or imprinted; when
+it is built it becomes a normal imprinted step. The full reasoning is in
+[`identity-flow.md`](identity-flow.md); the kernel:
+
+The framework proves authorship two ways — the `author` *attestation* ("this is
+mine") and an Ed25519 *signature* (proof, but only where the private key lives).
+That leaves identity **one-sided** (the human asserts; nothing on the system's
+side independently agrees), **custody-bound** (provable only on the computer that
+holds the key, so web-session work shows Unverified), and bound to **works, not a
+person**. The sketch closes all three:
+
+- **A minted system-id beside the human name** — the "student number" to the
+  `author` "name": a `kind:"identity"` claim binding id → names/emails → keys
+  (root + delegated) → account handles, owned and revocable by the person.
+- **Mutual identity as a product** — `identity = assertion(person) ×
+  corroboration(system)`, the same shape as `signal`. The person signs the claim;
+  the system *independently* corroborates from recognition (`recognise.py` turned
+  on the person), stream parallelism (`streams.py`), and the account channel.
+  Recognition stays a **proxy, never proof** — the discipline inherited verbatim.
+- **The dual stream — cloud and computer** — custody (the local key: proof,
+  absent in web) and account (the platform's session attestation: a witness whose
+  binding you do not control, exactly like a `git:` anchor's clock). Verification
+  becomes a tier — KEY-VERIFIED / ACCOUNT-ATTESTED / UNATTESTED — and a
+  **delegated session key** (cloud key ≠ root key, pinned to the id by a recorded
+  delegation chain) makes web-built commits Verifiable without the root key ever
+  leaving the computer.
+
+The load-bearing constraint, carried from Step 39's refusals: it **places the
+work, never judges the person** — consented, self-owned, descriptive, never a
+gate. Recognising your work must never slide into modelling you.
+
+## Step 45 — The dual stream, made operational and recorded (first slice built)
+
+Step 44's sketch became code. The occasion was concrete: commits built in a web
+session showed **Unverified**, because signing needs the private key and the key
+(correctly) lives only on the author's computer. The cloud cannot hold the root
+key — so, exactly as the sketch said, it gets its **own** key.
+
+What shipped:
+
+- **`identity.py`** — binds a person to their keys across two streams. The
+  binding (`id → names / emails / accounts / keys`) lives in a published file
+  (`authorship_identity.json`) and is **attested in the ledger** as a
+  `kind="identity"` record (added to `NON_WORK_KINDS`): the chain holds the
+  binding's fingerprint, so it is tamper-evident the same way an imprinted
+  document is. `verify_identity` catches any drift between the file and its
+  attestation and reports whether a **root signature** has ratified it.
+- **Two streams, honest tiers.** Each key carries its `stream` (computer / cloud)
+  and `role` (root / delegated). `classify_key` places the signer in one of four
+  tiers, kept in **distinct words** so the weaker never wears the stronger's
+  clothes: `KEY-VERIFIED` (root key — custody proof) › `DELEGATED` (root-ratified
+  cloud key — proof as far as the delegation holds) › `PROPOSED` (a cloud key on
+  file, not yet ratified — account-attested at most) › `UNATTESTED`.
+- **The cloud key, operational.** SSH commit-signing was unavailable in the build
+  environment (`ssh-keygen` absent), so the delegated cloud key is a **GPG** key
+  generated in the session; the author keeps their SSH key as the *computer*
+  stream. Both register on the account; both verify. The author's identity is
+  recorded with the SSH root key as `KEY-VERIFIED` and the GPG cloud key as
+  `PROPOSED` until it is registered and root-ratified.
+- **`whoami`** reads it back — the dual stream, its verification, and each key's
+  tier, at a glance.
+
+The discipline held end to end: the cloud key is recorded as **proposed, not
+authorised** — the session cannot vote itself authority the root never gave (the
+anti-forgery rule from Step 7). Ratification is the human's act, with the root
+key, from the local stream. 262 tests; `audit` / `signal` / `anchor` green; the
+self-manifest re-baselined for the new module. The person-level recogniser and a
+verifiable `session:` anchor remain on the frontier (Step 44), deliberately left
+for later rather than half-built.
+
+## Step 46 — Ratification: the root authorises the cloud key (PROPOSED → DELEGATED)
+
+Step 45 left the cloud key honestly **proposed**: on file, but not yet authorised.
+This closes that loop with the act the doc reserved for the human — `ratify`. Run
+where the root key lives (your computer), it marks the named delegated keys
+ratified, rewrites the binding, and records a **root-signed** attestation of it.
+Authority is the root's own signature, not a flag the cloud set for itself.
+
+The honesty is structural, not promised. Because the `ratified` flags are part of
+the binding the attestation hashes and signs, a flag cannot be flipped without a
+new attestation — and `effective_tier` downgrades any "ratified" key to PROPOSED
+unless the latest attestation is actually root-signed, so the flag can never
+out-run the signature meant to back it (the repo's anti-Goodhart move, applied to
+identity). `whoami` now reads through `effective_tier`; a `ratify` CLI verb drives
+it and refreshes the manifest. The two-stream picture is now complete end to end:
+computer/custody, cloud/proposed, and cloud/ratified, each in its own honest word.
+267 tests; the loop from "this is the cloud's key" to "the root says so" is closed.
+
+## Step 47 — Person-level corroboration: the system's own recognition (a proxy)
+
+The cryptographic half of mutual identity (assertion × corroboration) was in place;
+this adds the *corroboration* half — the framework's own, independent read on
+whether a work belongs to an identity, so identity is not only "the human says so"
+but "the system, unprompted, recognises it too." `corroborate_identity` reuses the
+exact fingerprint/MinHash recognition the repo already applies to works — and the
+*same* authored, calibrated `RECOGNITION_THRESHOLD`, so it adds **no new threshold
+liability** — scoped to the works imprinted under the identity's own names.
+
+This is the step that walks closest to Step 39's refused line ("model a person to
+steer them"), so the boundary is built in, not promised. It stays an **open,
+drop-in framework that only protects authorship, commits and identity**:
+
+- **Proxy, never proof** — resemblance corroborates attribution; only a custody
+  signature proves identity. `CORROBORATED` / `WEAK` / `UNCORROBORATED` are kept in
+  their own words, never "proven".
+- **Places the work, never the person** — it scores a work against a *published*
+  corpus the person themselves imprinted (opt-in, self-owned); it does not model,
+  rank, profile or steer a human (Steps 39–40).
+- **Descriptive, never a gate** — a low signal withholds corroboration; it never
+  bars a commit or a person.
+- **Portable, wired to no one** — it takes any identity (or the on-disk binding),
+  so the backing serves whoever runs it (Step 15). The code is owner-agnostic; only
+  the *data* (`authorship_identity.json`) names a person.
+
+Exposed as `corroborate_identity` and a `corroborate` CLI verb. 273 tests.
+
+## Step 48 — The session anchor: the cloud stream's account-attestation as a witness
+
+The last frontier piece from Step 44. A record made in a web session has no local
+key, but it runs through an **authenticated channel** - an account, a verified
+email, a session. `session:` records that channel as a record's anchor, the
+cloud-stream sibling of a `git:` commit: where `git:` witnesses *when*, `session:`
+witnesses *through whom*. `sessions.py` builds and verifies a `SessionAttestation`;
+`anchors.py` resolves the `session:` scheme; an `attest-session` CLI writes one.
+
+It carries the same honesty the OTS hook (Step 36) and the delegated key (Step 45)
+do, and never more:
+
+- **Unsigned -> unverified, not broken.** A bare attestation is a *recorded claim*;
+  it resolves as `None` (unverified - trust extends only as far as the platform),
+  never `False`, so it never trips `signal`/`audit`, and never fakes a green.
+- **Signed -> verified to its issuer, pinnable.** With an issuer signature it
+  resolves `True` - but the detail says "proof as far as you trust the issuer, never
+  custody". A session witness is corroboration of a channel, never the proof a root
+  key gives. Tampering and a wrong pinned key both resolve `False`.
+
+281 tests. This closes the dual stream's *time/witness* axis: a web-built record can
+now name both **when** it existed (`git:`) and **through whom** it was produced
+(`session:`), each verified exactly as far as its witness reaches - and the
+framework stays the open, drop-in backing it has been throughout, protecting
+authorship, commits and identity, and nothing more.
+
+## Step 49 — The constellation: many sessions, one unified identifier + cloud key
+
+A person is not one web session but a *constellation* of them - many ephemeral
+containers over time. Each gets its own session attestation, but they should roll
+up to one identifier. This adds that dimension: the **unified web-session (cloud)
+key** is the hub that links an account-holder's accounts to all of their sessions.
+
+- `sessions.py`: a session attestation now carries the `identity` it belongs to and
+  the `key_fingerprint` of the unified cloud key it signs under (both folded into the
+  signed payload), plus an append-only constellation log (`authorship_sessions.jsonl`).
+- `identity.py`: `unified_session_key` names the hub (the delegated cloud key);
+  `constellation(identity, sessions)` gathers every session that names the identity,
+  an account bound to it, or its unified key, and reports each member's own
+  verification - so the many sessions of one person resolve to one identifier.
+- `constellation` and an extended `attest-session` CLI.
+
+The custody choice is named, not hidden: one *unified* cloud key shared across the
+constellation trades per-session isolation for continuity and register-once-Verified
+- and each session stays individually attested (retract one session's records
+without touching the key) and the key is revocable in one place. It is still a
+**delegate, never the root**, and the rollup is **descriptive, never tracking**: it
+gathers sessions the person has themselves attested; it does not locate, profile, or
+model anyone. 286 tests. Open, drop-in, neutral - one person, many sessions, one
+honest identifier.
+
+## Step 50 — `verify-commit`: the bridge back to the question that started it all
+
+The arc began with "why is my commit unverified?" - and until now the identity model
+and git's own signatures sat side by side but never met in code. `verify-commit`
+closes that loop. It reads a commit's *actual* signature from git (`%G?` validity,
+`%GF` signing-key fingerprint, `%ce` committer email) and composes it with the
+binding: git says whether the signature holds and which key made it; the binding says
+which stream that key is. A valid signature by a root key is `KEY-VERIFIED`, by a
+ratified cloud key `DELEGATED`, by an unratified one `PROPOSED`, by a key not bound
+here `UNATTESTED`; a bad/expired/revoked signature is `BROKEN`; no signature is
+`UNATTESTED`. On this repo's own HEAD it reads, honestly:
+`PROPOSED (git sig 'G') - valid signature; a delegated key ... not yet root-ratified`.
+
+Paired with it, a freshness fix for the one real replay gap: session attestations now
+carry an optional `expires_at` (via `ttl_seconds`) and a per-attestation `nonce`, both
+folded into the signed payload. An expired attestation verifies as **unverified** (a
+stale witness, not a tampering failure), so freshness can never be replayed into a
+current proof - the "say exactly how far it reaches" rule, applied to time.
+
+299 tests. The system now *performs* the verification it describes, per commit, and
+says - in its own honest tiers - whether a commit is verifiably yours and through
+which stream. Still open, drop-in, neutral.
+
+## Step 51 — Interop: the identity as a DID, its attestations as Verifiable Credentials
+
+For the framework to be the open backing it claims to be, a *stranger* must be able to
+verify a claim without running this package. So the same facts are re-dressed in the
+world's vocabulary for decentralized identity - no new trust, just standard clothing
+(`did.py`, the `did` CLI; reasoning in [`interop-flow.md`](interop-flow.md)).
+
+- **`did:key`** - the public identifier, with the Ed25519 key encoded *into* it
+  (multicodec `ed25519-pub` + base58btc). Self-certifying: `did_key` mints it,
+  `did_key_to_public` recovers the key, so a credential verifies from the DID alone.
+  The minted DID comes out `did:key:z6Mk...` - the standard Ed25519 prefix.
+- **DID Document** - the binding in standard shape: the Ed25519 key as a full
+  `Ed25519VerificationKey2020`, the git keys linked by fingerprint (honestly, since
+  the binding stores fingerprints, not full keys).
+- **Verifiable Credentials** - any attestation wrapped as a VC and signed; the issuer
+  defaults to the signer's own `did:key`, so `verify_credential` needs only the
+  credential. The portable certificate (Step 29), in the standard others read.
+
+Two honesty gaps named, not hidden: the proof is Ed25519 over **canonical JSON**, not
+strict JSON-LD/URDNA2015 (so it interoperates with verifiers sharing that
+canonicalization - stated, not implied); and the **keyless issuer** (Sigstore / OIDC
+short-lived certs - the natural cloud-stream issuer that would dissolve the persisted-
+key tradeoff) needs network + an IdP, so it is left a **dormant** hook like the OTS
+anchor (Step 36), never faked offline.
+
+307 tests. It changes the format, never the trust: a DID is only as good as its key, a
+VC only as good as its proof and shared canonicalization, a proxy still a proxy. The
+backing now speaks the open standard while staying exactly as honest as before.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

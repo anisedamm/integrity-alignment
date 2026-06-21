@@ -40,11 +40,13 @@ from .provenance import SOURCE_AUTHOR
 GENESIS_HASH = "0" * 64
 
 # Some records are metadata *about* works rather than works themselves: a
-# retraction withdraws one, a contradiction disputes two. Recognition, novelty,
-# alignment, coherence and the held set all exclude these "non-work" records.
+# retraction withdraws one, a contradiction disputes two, an identity claim binds
+# a person to their keys. Recognition, novelty, alignment, coherence and the held
+# set all exclude these "non-work" records.
 RETRACTION_KIND = "retraction"
 CONTRADICTION_KIND = "contradiction"
-NON_WORK_KINDS = frozenset({RETRACTION_KIND, CONTRADICTION_KIND})
+IDENTITY_KIND = "identity"
+NON_WORK_KINDS = frozenset({RETRACTION_KIND, CONTRADICTION_KIND, IDENTITY_KIND})
 
 
 @dataclass

@@ -52,6 +52,16 @@ from .config import Config
 from .init import bookkeep, init_environment
 from .selfcheck import verify_self
 from .signal import compute_signal
+from .identity import (
+    Identity,
+    verify_identity,
+    effective_tier,
+    classify_commit,
+    ratify,
+    corroborate_identity,
+    constellation,
+    IDENTITY_FILE,
+)
 from .provenance import SOURCE_AUTHOR
 from .recognise import RECOGNITION_THRESHOLD, Recogniser
 from .revocation import disputed_ids, resweep
@@ -547,6 +557,50 @@ def cmd_streams(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_whoami(args: argparse.Namespace) -> int:
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - no identity bound yet")
+        return 1
+    print(identity.summary)
+    v = verify_identity(Ledger(args.ledger), args.root)
+    print("  " + v.summary)
+    for k in identity.keys:
+        tier, why = effective_tier(identity, k.fingerprint, root_ratified=v.root_ratified)
+        print(f"  -> {tier}: {k.fmt}:{k.fingerprint}\n       {why}")
+    return 0 if v.ok else 1
+
+
+def cmd_ratify(args: argparse.Namespace) -> int:
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - nothing to ratify")
+        return 1
+    ledger = Ledger(args.ledger)
+    signer = Signer.load(args.key)
+    rec = ratify(
+        ledger, identity,
+        root_signer=signer,
+        author=args.author,
+        root=args.root,
+        delegates=_parents(args.delegate) or None,
+    )
+    write_manifest(ledger, args.manifest)   # keep the published record current
+    print(f"ratified {rec.id}: root-signed at {rec.recorded_at}; manifest refreshed")
+    print("  " + verify_identity(ledger, args.root).summary)
+    return 0
+
+
+def cmd_corroborate(args: argparse.Namespace) -> int:
+    # the system's own read on whether a work is consistent with an identity's
+    # corpus - a proxy for attribution, descriptive and never a gate
+    result = corroborate_identity(_read(args.file), Ledger(args.ledger), args.id, root=args.root)
+    print(result.verdict)
+    if result.closest_id:
+        print(f"  closest work: {result.closest_id}  (corpus of {result.corpus_size})")
+    return 0
+
+
 def cmd_gauge(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     text = _read(args.file)
@@ -564,6 +618,82 @@ def cmd_ots_stamp(args: argparse.Namespace) -> int:
         print(f"  proof written to {args.out}; anchor records as: ots:{args.out}")
         print("  re-stamp later or run `ots upgrade` (opentimestamps client) for the Bitcoin attestation")
     return 0 if result.ok else 1
+
+
+def cmd_attest_session(args: argparse.Namespace) -> int:
+    from .sessions import attest, verify_attestation, append_session
+    signer = Signer.load(args.key) if args.key else None
+    att = attest(
+        account=args.account,
+        session_ref=args.session,
+        email=args.email,
+        issuer=args.issuer,
+        identity=args.identity,
+        key_fingerprint=args.key_fp,
+        ttl_seconds=args.ttl,
+        signer=signer,
+    )
+    att.write(args.out)
+    append_session(att, args.log)        # roll this session into the constellation
+    print(f"wrote session attestation to {args.out}; anchor records as: session:{args.out}")
+    print(f"  logged to the constellation: {args.log}")
+    print("  " + verify_attestation(att).detail)
+    return 0
+
+
+def cmd_constellation(args: argparse.Namespace) -> int:
+    from .sessions import load_sessions
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - no identity to gather a constellation for")
+        return 1
+    print(constellation(identity, load_sessions(args.log)).summary)
+    return 0
+
+
+def cmd_did(args: argparse.Namespace) -> int:
+    from .did import did_document, did_key
+    from pathlib import Path as _Path
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - mint an identity first")
+        return 1
+    key_path = _Path(args.root) / args.key if not _Path(args.key).is_absolute() else _Path(args.key)
+    if not key_path.exists():
+        print(f"no Ed25519 key at {key_path} - run `python -m authorship keygen` to mint a did:key")
+        return 1
+    pub = Signer.load(key_path).public_key_hex
+    print(f"did: {did_key(pub)}")
+    print(json.dumps(did_document(identity, pub), indent=2))
+    return 0
+
+
+def cmd_verify_commit(args: argparse.Namespace) -> int:
+    import subprocess
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - no identity to verify a commit against")
+        return 1
+    fmt = "%H%n%G?%n%GF%n%ce"
+    r = subprocess.run(
+        ["git", "-C", args.repo, "show", "-s", f"--format={fmt}", args.commit],
+        capture_output=True, text=True,
+    )
+    if r.returncode != 0:
+        print(f"error: cannot read commit {args.commit}: {r.stderr.strip()}")
+        return 1
+    lines = r.stdout.splitlines()
+    sha = lines[0] if lines else ""
+    sig_status = lines[1] if len(lines) > 1 else "N"
+    fpr = lines[2].strip() if len(lines) > 2 and lines[2].strip() else None
+    email = lines[3].strip() if len(lines) > 3 and lines[3].strip() else None
+    root_ratified = verify_identity(Ledger(args.ledger), args.root).root_ratified
+    cv = classify_commit(
+        identity, commit=sha, sig_status=sig_status,
+        signing_fingerprint=fpr, committer_email=email, root_ratified=root_ratified,
+    )
+    print(cv.summary)
+    return 0
 
 
 def cmd_anchor(args: argparse.Namespace) -> int:
@@ -714,6 +844,35 @@ def build_parser() -> argparse.ArgumentParser:
     qn.add_argument("--noise", action="store_true", help="only the out-of-bounds (noise) questions")
     qn.set_defaults(func=cmd_questions)
 
+    ses = sub.add_parser("attest-session", help="record the cloud stream's account-attestation as a session: anchor")
+    ses.add_argument("--account", required=True, help="e.g. github:you")
+    ses.add_argument("--session", required=True, help="opaque session id / URL")
+    ses.add_argument("--email", help="verified account email")
+    ses.add_argument("--issuer", help="the platform/agent attesting the session")
+    ses.add_argument("--identity", help="the unified identifier this session rolls up to (e.g. identity:you)")
+    ses.add_argument("--key-fp", dest="key_fp", help="fingerprint of the unified web-session (cloud) key")
+    ses.add_argument("--key", help="sign the attestation with the issuer key at this path")
+    ses.add_argument("--ttl", type=int, help="seconds until the attestation expires (freshness vs replay)")
+    ses.add_argument("--out", default="authorship_session.json")
+    ses.add_argument("--log", default="authorship_sessions.jsonl", help="constellation log to append to")
+    ses.set_defaults(func=cmd_attest_session)
+
+    cn = sub.add_parser("constellation", help="all web sessions that roll up to one unified identifier + cloud key")
+    cn.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    cn.add_argument("--log", default="authorship_sessions.jsonl", help="constellation session log")
+    cn.set_defaults(func=cmd_constellation)
+
+    vc2 = sub.add_parser("verify-commit", help="check a git commit's signature against your identity (which stream signed it?)")
+    vc2.add_argument("commit", nargs="?", default="HEAD", help="commit ref (default HEAD)")
+    vc2.add_argument("--repo", default=".", help="git repo to read the commit from")
+    vc2.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    vc2.set_defaults(func=cmd_verify_commit)
+
+    dd = sub.add_parser("did", help="express the identity as a did:key + DID Document (W3C interop)")
+    dd.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    dd.add_argument("--key", default=DEFAULT_KEY, help=f"Ed25519 key to derive the did:key from (default {DEFAULT_KEY})")
+    dd.set_defaults(func=cmd_did)
+
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
     an.set_defaults(func=cmd_anchor)
@@ -761,6 +920,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     sm = sub.add_parser("streams", help="human vs mirror streams + their parallelism")
     sm.set_defaults(func=cmd_streams)
+
+    wi = sub.add_parser("whoami", help="show the identity bound to your keys (computer + cloud streams)")
+    wi.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    wi.set_defaults(func=cmd_whoami)
+
+    ra = sub.add_parser("ratify", help="root-sign your identity to authorise its delegated (cloud) keys")
+    ra.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    ra.add_argument("--key", default=DEFAULT_KEY, help=f"your root private key (default {DEFAULT_KEY})")
+    ra.add_argument("--author", help="owner name (defaults to the identity's first name)")
+    ra.add_argument("--delegate", help="comma-separated delegate fingerprints (default: all)")
+    ra.add_argument("--manifest", default="MANIFEST.md", help="manifest to refresh after ratifying")
+    ra.set_defaults(func=cmd_ratify)
+
+    cb = sub.add_parser("corroborate", help="the system's own read: does this work resemble an identity's corpus? (a proxy)")
+    cb.add_argument("file")
+    cb.add_argument("--id", help="identity id (defaults to the on-disk binding)")
+    cb.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    cb.set_defaults(func=cmd_corroborate)
 
     ga = sub.add_parser("gauge", help="gauge an input: new? purpose? coherent? signal vs noise")
     ga.add_argument("file")

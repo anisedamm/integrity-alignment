@@ -739,6 +739,13 @@ python -m authorship anchor                         # verify each record's exter
 python -m authorship ots-stamp                       # anchor the head to Bitcoin time (OpenTimestamps; needs network)
 python -m authorship status                          # one screen: signal + chain + standing + disputes + coherence + truth
 python -m authorship streams                         # human vs mirror streams + parallelism
+python -m authorship whoami                          # the identity bound to your keys (computer + cloud streams)
+python -m authorship ratify --key .authorship_key    # root-sign your identity: authorise its delegated cloud key(s)
+python -m authorship corroborate work.md --id identity:you  # the system's own read: does this resemble your corpus? (a proxy)
+python -m authorship attest-session --account github:you --session <id>  # record the cloud stream's account-attestation (session: anchor)
+python -m authorship constellation                   # all web sessions that roll up to one unified identifier + cloud key
+python -m authorship verify-commit [HEAD]            # is a commit verifiably yours, and via which stream? (KEY-VERIFIED/DELEGATED/PROPOSED/...)
+python -m authorship did                             # express your identity as a did:key + DID Document (W3C interop)
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
 python -m authorship trace <record-id>               # the thread: ancestors + descendants
 python -m authorship find --source mirror --type code  # filter the record by any attribute
@@ -769,6 +776,11 @@ is blocked (it then reports so and fakes nothing). `created_claimed` is the
 author's unverified assertion; `recorded_at` is what the chain attests. The design reasoning is in
 [`docs/authorship-flow.md`](docs/authorship-flow.md); the step-by-step build
 journal — a living document, imprinted alongside the code — is in
-[`docs/build-flow.md`](docs/build-flow.md).
+[`docs/build-flow.md`](docs/build-flow.md). A design sketch on the frontier —
+recognising the person, not just the assertion, and folding commit verification
+into web sessions via a dual-stream (cloud + computer) identity — is in
+[`docs/identity-flow.md`](docs/identity-flow.md). The reasoning for expressing that
+identity in open standards (DIDs + Verifiable Credentials) is in
+[`docs/interop-flow.md`](docs/interop-flow.md).
 
 The package is **pure standard library** — it adds no dependencies to the repo.
