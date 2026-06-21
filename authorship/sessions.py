@@ -40,6 +40,8 @@ class SessionAttestation:
     issued_at: str                   # UTC ISO-8601
     email: str | None = None
     issuer: str | None = None        # the platform/agent attesting the session
+    identity: str | None = None      # the unified identifier this session belongs to
+    key_fingerprint: str | None = None  # the unified web-session key it signs under
     public_key: str | None = None    # issuer's ed25519 public key (hex), if signed
     signature: str | None = None     # ed25519 over signed_payload(), if signed
 
@@ -51,6 +53,8 @@ class SessionAttestation:
             "session_ref": self.session_ref,
             "issued_at": self.issued_at,
             "issuer": self.issuer,
+            "identity": self.identity,
+            "key_fingerprint": self.key_fingerprint,
         }
         return json.dumps(d, sort_keys=True, separators=(",", ":"))
 
@@ -70,22 +74,56 @@ def attest(
     session_ref: str,
     email: str | None = None,
     issuer: str | None = None,
+    identity: str | None = None,
+    key_fingerprint: str | None = None,
     issued_at: str | None = None,
     signer=None,
 ) -> SessionAttestation:
     """Build a session attestation. Pass `signer` (the issuer's key) to sign it;
-    unsigned, it is an honest recorded claim that verifies as *unverified*."""
+    unsigned, it is an honest recorded claim that verifies as *unverified*.
+
+    `identity` and `key_fingerprint` link this session into a **constellation** -
+    the set of web sessions that roll up to one unified identifier and its unified
+    web-session (cloud) key.
+    """
     att = SessionAttestation(
         account=account,
         session_ref=session_ref,
         issued_at=issued_at or datetime.now(timezone.utc).isoformat(),
         email=email,
         issuer=issuer,
+        identity=identity,
+        key_fingerprint=key_fingerprint,
     )
     if signer is not None:
         att.public_key = signer.public_key_hex
         att.signature = signer.sign(att.signed_payload())
     return att
+
+
+SESSIONS_LOG = "authorship_sessions.jsonl"   # append-only record of the constellation
+
+
+def append_session(att: SessionAttestation, path: str | Path = SESSIONS_LOG) -> Path:
+    """Append a session attestation to the constellation log (one JSON per line)."""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(asdict(att), separators=(",", ":")) + "\n")
+    return p
+
+
+def load_sessions(path: str | Path = SESSIONS_LOG) -> list[SessionAttestation]:
+    """Read every session attestation from the constellation log."""
+    p = Path(path)
+    if not p.exists():
+        return []
+    out: list[SessionAttestation] = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            out.append(SessionAttestation(**json.loads(line)))
+    return out
 
 
 @dataclass

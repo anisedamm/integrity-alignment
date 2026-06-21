@@ -11,9 +11,19 @@ from __future__ import annotations
 from authorship import (
     SessionAttestation,
     Signer,
+    Identity,
+    Key,
     attest,
     verify_attestation,
     verify_anchor,
+    append_session,
+    load_sessions,
+    constellation,
+    unified_session_key,
+    ROLE_ROOT,
+    ROLE_DELEGATED,
+    STREAM_COMPUTER,
+    STREAM_CLOUD,
 )
 
 
@@ -79,3 +89,64 @@ def test_session_anchor_unsigned_is_unverified_not_broken(tmp_path):
 def test_session_anchor_missing_file_is_broken(tmp_path):
     status = verify_anchor("session:nope.json", repo=str(tmp_path))
     assert status.resolved is False and "not found" in status.detail
+
+
+# --- the constellation: many sessions, one unified identifier + cloud key -----
+
+def _identity_with_cloud_key():
+    return Identity(
+        id="identity:anise",
+        names=["anise.damm"],
+        accounts=["github:anisedamm"],
+        keys=[
+            Key(fingerprint="SHA256:root", fmt="ssh", role=ROLE_ROOT, stream=STREAM_COMPUTER),
+            Key(fingerprint="GPGCLOUD", fmt="gpg", role=ROLE_DELEGATED, stream=STREAM_CLOUD),
+        ],
+    )
+
+
+def test_unified_session_key_is_the_cloud_delegate():
+    k = unified_session_key(_identity_with_cloud_key())
+    assert k is not None and k.fingerprint == "GPGCLOUD"
+
+
+def test_constellation_log_roundtrip(tmp_path):
+    log = tmp_path / "sessions.jsonl"
+    append_session(attest(account="github:anisedamm", session_ref="s1"), log)
+    append_session(attest(account="github:anisedamm", session_ref="s2"), log)
+    assert [a.session_ref for a in load_sessions(log)] == ["s1", "s2"]
+    assert load_sessions(tmp_path / "absent.jsonl") == []
+
+
+def test_constellation_links_sessions_by_account_identity_or_key():
+    ident = _identity_with_cloud_key()
+    sessions = [
+        attest(account="github:anisedamm", session_ref="by-account"),
+        attest(account="other", session_ref="by-identity", identity="identity:anise"),
+        attest(account="other", session_ref="by-key", key_fingerprint="GPGCLOUD"),
+        attest(account="stranger", session_ref="not-mine"),     # belongs to no one here
+    ]
+    c = constellation(ident, sessions)
+    refs = {m.session_ref for m in c.members}
+    assert refs == {"by-account", "by-identity", "by-key"}
+    assert c.unified_key == "GPGCLOUD" and c.accounts == ["github:anisedamm"]
+
+
+def test_constellation_reports_each_members_verification():
+    ident = _identity_with_cloud_key()
+    s = Signer.generate()
+    sessions = [
+        attest(account="github:anisedamm", session_ref="signed", issuer="iss", signer=s),
+        attest(account="github:anisedamm", session_ref="bare"),
+    ]
+    c = constellation(ident, sessions)
+    by_ref = {m.session_ref: m.resolved for m in c.members}
+    assert by_ref["signed"] is True and by_ref["bare"] is None
+    assert c.verified == 1
+
+
+def test_constellation_with_no_cloud_key_or_sessions():
+    ident = Identity(id="identity:solo", names=["solo"], accounts=["github:solo"],
+                     keys=[Key(fingerprint="r", fmt="ssh", role=ROLE_ROOT, stream=STREAM_COMPUTER)])
+    c = constellation(ident, [])
+    assert c.unified_key is None and c.members == []

@@ -950,6 +950,31 @@ now name both **when** it existed (`git:`) and **through whom** it was produced
 framework stays the open, drop-in backing it has been throughout, protecting
 authorship, commits and identity, and nothing more.
 
+## Step 49 — The constellation: many sessions, one unified identifier + cloud key
+
+A person is not one web session but a *constellation* of them - many ephemeral
+containers over time. Each gets its own session attestation, but they should roll
+up to one identifier. This adds that dimension: the **unified web-session (cloud)
+key** is the hub that links an account-holder's accounts to all of their sessions.
+
+- `sessions.py`: a session attestation now carries the `identity` it belongs to and
+  the `key_fingerprint` of the unified cloud key it signs under (both folded into the
+  signed payload), plus an append-only constellation log (`authorship_sessions.jsonl`).
+- `identity.py`: `unified_session_key` names the hub (the delegated cloud key);
+  `constellation(identity, sessions)` gathers every session that names the identity,
+  an account bound to it, or its unified key, and reports each member's own
+  verification - so the many sessions of one person resolve to one identifier.
+- `constellation` and an extended `attest-session` CLI.
+
+The custody choice is named, not hidden: one *unified* cloud key shared across the
+constellation trades per-session isolation for continuity and register-once-Verified
+- and each session stays individually attested (retract one session's records
+without touching the key) and the key is revocable in one place. It is still a
+**delegate, never the root**, and the rollup is **descriptive, never tracking**: it
+gathers sessions the person has themselves attested; it does not locate, profile, or
+model anyone. 286 tests. Open, drop-in, neutral - one person, many sessions, one
+honest identifier.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

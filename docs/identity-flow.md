@@ -250,6 +250,24 @@ Everything stays **advisory by default**; the only *blocking* identity signal is
 the custody signature that already exists. The recognition tier informs; it never
 gates a commit, never bars a person.
 
+## 8. The constellation — many sessions, one unified identifier *(built — Step 49)*
+
+A person is not a single web session but a *constellation* of them: many ephemeral
+environments over time, each with its own session attestation. The unifying hub is
+the **unified web-session key** — the one delegated cloud key the whole constellation
+signs under — which ties the account-holder's accounts to all their sessions under one
+identifier. `constellation()` gathers every session that names the identity, an
+account bound to it, or that key, and reports each member's own verification, so the
+many sessions resolve to one identifier.
+
+The custody choice is named, not hidden: one unified cloud key shared across the
+constellation trades per-session isolation for continuity and register-once-Verified;
+each session stays individually attested (a single session's records can be retracted
+without touching the key), and the key is revocable in one place. It is still a
+**delegate, never the root**. And the rollup is **descriptive, never tracking** — it
+gathers only sessions the person has themselves attested; it does not locate, profile,
+or model anyone.
+
 ## The through-line
 
 > A name is what humans call you; a key is what proves you; a signal is what
@@ -258,5 +276,3 @@ gates a commit, never bars a person.
 > key's clothes, and never let recognising your work slide into modelling you.
 > Identity is mutual when the assertion and the corroboration meet, and honest
 > only when each says exactly how far it reaches.
-</content>
-</invoke>

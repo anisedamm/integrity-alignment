@@ -58,6 +58,7 @@ from .identity import (
     effective_tier,
     ratify,
     corroborate_identity,
+    constellation,
     IDENTITY_FILE,
 )
 from .provenance import SOURCE_AUTHOR
@@ -619,18 +620,32 @@ def cmd_ots_stamp(args: argparse.Namespace) -> int:
 
 
 def cmd_attest_session(args: argparse.Namespace) -> int:
-    from .sessions import attest, verify_attestation
+    from .sessions import attest, verify_attestation, append_session
     signer = Signer.load(args.key) if args.key else None
     att = attest(
         account=args.account,
         session_ref=args.session,
         email=args.email,
         issuer=args.issuer,
+        identity=args.identity,
+        key_fingerprint=args.key_fp,
         signer=signer,
     )
     att.write(args.out)
+    append_session(att, args.log)        # roll this session into the constellation
     print(f"wrote session attestation to {args.out}; anchor records as: session:{args.out}")
+    print(f"  logged to the constellation: {args.log}")
     print("  " + verify_attestation(att).detail)
+    return 0
+
+
+def cmd_constellation(args: argparse.Namespace) -> int:
+    from .sessions import load_sessions
+    identity = Identity.read(args.root)
+    if identity is None:
+        print(f"no {IDENTITY_FILE} found - no identity to gather a constellation for")
+        return 1
+    print(constellation(identity, load_sessions(args.log)).summary)
     return 0
 
 
@@ -787,9 +802,17 @@ def build_parser() -> argparse.ArgumentParser:
     ses.add_argument("--session", required=True, help="opaque session id / URL")
     ses.add_argument("--email", help="verified account email")
     ses.add_argument("--issuer", help="the platform/agent attesting the session")
+    ses.add_argument("--identity", help="the unified identifier this session rolls up to (e.g. identity:you)")
+    ses.add_argument("--key-fp", dest="key_fp", help="fingerprint of the unified web-session (cloud) key")
     ses.add_argument("--key", help="sign the attestation with the issuer key at this path")
     ses.add_argument("--out", default="authorship_session.json")
+    ses.add_argument("--log", default="authorship_sessions.jsonl", help="constellation log to append to")
     ses.set_defaults(func=cmd_attest_session)
+
+    cn = sub.add_parser("constellation", help="all web sessions that roll up to one unified identifier + cloud key")
+    cn.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    cn.add_argument("--log", default="authorship_sessions.jsonl", help="constellation session log")
+    cn.set_defaults(func=cmd_constellation)
 
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")

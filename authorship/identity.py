@@ -391,3 +391,91 @@ def corroborate_identity(
         closest_id=closest,
         threshold=threshold,
     )
+
+
+def unified_session_key(identity: Identity) -> Key | None:
+    """The identity's unified web-session key - the delegated cloud key that all of
+    its web sessions sign under. The hub that links one account-holder's whole
+    constellation of sessions to one identifier. (The first cloud/delegated key.)"""
+    for k in identity.keys:
+        if k.role == ROLE_DELEGATED and k.stream == STREAM_CLOUD:
+            return k
+    return None
+
+
+@dataclass
+class ConstellationMember:
+    """One web session in the constellation, with how far its attestation verifies."""
+
+    session_ref: str
+    account: str
+    issued_at: str
+    resolved: bool | None        # session attestation verification (True/False/None)
+    issuer: str | None = None
+
+
+@dataclass
+class Constellation:
+    """All web sessions that roll up to one unified identifier and its cloud key."""
+
+    identity_id: str
+    accounts: list[str]
+    unified_key: str | None      # the unified web-session (cloud) key fingerprint
+    members: list[ConstellationMember] = field(default_factory=list)
+
+    @property
+    def verified(self) -> int:
+        return sum(1 for m in self.members if m.resolved is True)
+
+    @property
+    def summary(self) -> str:
+        key = self.unified_key or "(none yet)"
+        head = (
+            f"constellation of {self.identity_id}: {len(self.members)} web "
+            f"session(s) under unified key {key}\n"
+            f"  accounts: {', '.join(self.accounts) or '(none)'}  |  "
+            f"{self.verified} attestation(s) issuer-verified"
+        )
+        for m in self.members:
+            mark = {True: "verified", False: "broken", None: "unverified"}[m.resolved]
+            head += f"\n  - {m.session_ref}  [{m.account}]  {m.issued_at}  ({mark})"
+        return head
+
+
+def constellation(identity: Identity, sessions) -> Constellation:
+    """Link an identity's accounts and unified cloud key to all its web sessions.
+
+    A session belongs to the constellation when it names this identity, an account
+    bound to it, or its unified web-session key - so the many ephemeral sessions of
+    one person resolve to one identifier. Descriptive and neutral: it *rolls up*
+    sessions the person has attested; it does not track, profile, or locate anyone.
+    Each member carries only how far its own attestation verifies - never more.
+    """
+    from .sessions import verify_attestation
+
+    accounts = set(identity.accounts)
+    key_fprs = {k.fingerprint for k in identity.keys}
+    unified = unified_session_key(identity)
+    members: list[ConstellationMember] = []
+    for att in sessions:
+        belongs = (
+            (att.identity and att.identity == identity.id)
+            or (att.account in accounts)
+            or (att.key_fingerprint and att.key_fingerprint in key_fprs)
+        )
+        if not belongs:
+            continue
+        members.append(ConstellationMember(
+            session_ref=att.session_ref,
+            account=att.account,
+            issued_at=att.issued_at,
+            resolved=verify_attestation(att).resolved,
+            issuer=att.issuer,
+        ))
+    members.sort(key=lambda m: m.issued_at)
+    return Constellation(
+        identity_id=identity.id,
+        accounts=sorted(accounts),
+        unified_key=unified.fingerprint if unified else None,
+        members=members,
+    )
