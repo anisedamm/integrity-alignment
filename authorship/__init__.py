@@ -90,6 +90,13 @@ from .lineage import lineage_trace, LineageTrace
 from .query import query_records
 from .federation import federate, FederationDiff, SharedItem
 from .otstamp import stamp_digest, stamp_head, write_proof, StampResult, DEFAULT_CALENDARS
+from .sessions import (
+    SessionAttestation,
+    SessionVerification,
+    attest,
+    verify_attestation,
+    SESSION_FILE,
+)
 from .transcript import (
     journey,
     journey_summary,
@@ -322,4 +329,10 @@ __all__ = [
     "write_proof",
     "StampResult",
     "DEFAULT_CALENDARS",
+    # session anchors (the cloud stream's account-attestation as a witness)
+    "SessionAttestation",
+    "SessionVerification",
+    "attest",
+    "verify_attestation",
+    "SESSION_FILE",
 ]

@@ -1,0 +1,128 @@
+"""Session anchors: the cloud stream's account-attestation, as a checkable witness.
+
+A record made in a web/remote session has no local key - but it does run through an
+**authenticated channel**: an account, a verified email, a session. `session:`
+records that channel as a record's anchor, the cloud-stream counterpart to a `git:`
+commit. It is the anchor form of the dual stream the rest of `identity.py` builds:
+where `git:` witnesses *when*, `session:` witnesses *through whom*.
+
+Honesty, the same discipline as every other anchor (and as the OTS hook in
+`otstamp.py`):
+
+  * A session attestation is a **claim about a channel**, not a clock or key you
+    control. Unsigned, it is reported **unverified** - trust extends only as far as
+    the platform that issued it. Never faked, never a false green.
+  * **Signed** by an issuer whose key you pin, it verifies to that issuer - proof as
+    far as you trust them, exactly the bound a delegated key carries. It is never
+    promoted to the custody proof a root signature gives; "verified" here means "the
+    named issuer attested this session", not "the person typed every word".
+
+Open and drop-in: it names whatever account/issuer is passed, wired to no one. Pure
+standard library.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+SESSION_FILE = "authorship_session.json"   # default, published; holds no secret
+
+
+@dataclass
+class SessionAttestation:
+    """A record of the authenticated channel a piece of work was produced through."""
+
+    account: str                     # e.g. "github:anisedamm"
+    session_ref: str                 # an opaque session id / URL
+    issued_at: str                   # UTC ISO-8601
+    email: str | None = None
+    issuer: str | None = None        # the platform/agent attesting the session
+    public_key: str | None = None    # issuer's ed25519 public key (hex), if signed
+    signature: str | None = None     # ed25519 over signed_payload(), if signed
+
+    def signed_payload(self) -> str:
+        """The canonical content an issuer signs - everything but the signature."""
+        d = {
+            "account": self.account,
+            "email": self.email,
+            "session_ref": self.session_ref,
+            "issued_at": self.issued_at,
+            "issuer": self.issuer,
+        }
+        return json.dumps(d, sort_keys=True, separators=(",", ":"))
+
+    def write(self, path: str | Path = SESSION_FILE) -> Path:
+        p = Path(path)
+        p.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
+        return p
+
+    @classmethod
+    def read(cls, path: str | Path) -> "SessionAttestation":
+        return cls(**json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def attest(
+    *,
+    account: str,
+    session_ref: str,
+    email: str | None = None,
+    issuer: str | None = None,
+    issued_at: str | None = None,
+    signer=None,
+) -> SessionAttestation:
+    """Build a session attestation. Pass `signer` (the issuer's key) to sign it;
+    unsigned, it is an honest recorded claim that verifies as *unverified*."""
+    att = SessionAttestation(
+        account=account,
+        session_ref=session_ref,
+        issued_at=issued_at or datetime.now(timezone.utc).isoformat(),
+        email=email,
+        issuer=issuer,
+    )
+    if signer is not None:
+        att.public_key = signer.public_key_hex
+        att.signature = signer.sign(att.signed_payload())
+    return att
+
+
+@dataclass
+class SessionVerification:
+    resolved: bool | None        # True verified, False broken, None unverified-here
+    timestamp: str | None
+    detail: str
+
+
+def verify_attestation(
+    att: SessionAttestation, *, expected_public_key: str | None = None
+) -> SessionVerification:
+    """Verify a session attestation as far as it can honestly be verified.
+
+    Unsigned -> unverified (a recorded claim). Signed -> verified to the issuer's
+    key (pinnable), or broken if the signature does not hold. Trust never exceeds
+    the issuer; this is corroboration of a channel, not custody proof.
+    """
+    from .signing import verify_signature
+
+    if not att.signature:
+        return SessionVerification(
+            None, att.issued_at,
+            "account-attestation recorded; not cryptographically witnessed - "
+            "trust extends only as far as the issuing platform",
+        )
+    if expected_public_key and att.public_key != expected_public_key:
+        return SessionVerification(
+            False, att.issued_at, "session attestation signed by an unexpected key"
+        )
+    if verify_signature(att.public_key, att.signature, att.signed_payload()):
+        who = att.issuer or "the issuer"
+        return SessionVerification(
+            True, att.issued_at,
+            f"session attestation verified under {who}'s key - "
+            f"proof as far as you trust {who}, never custody",
+        )
+    return SessionVerification(
+        False, att.issued_at, "session attestation signature does not verify"
+    )

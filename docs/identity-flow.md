@@ -1,10 +1,11 @@
 # Identity flow — recognising the person, not just believing the assertion
 
-> **Status: first slice built; the rest on the frontier.**
-> The dual identity, the two streams, the delegated cloud key and the honest
-> verification tiers are now in the code (`authorship/identity.py`, `whoami`,
-> build journal [Step 45](build-flow.md)). The **person-level recogniser** (§3)
-> and a verifiable **`session:` anchor** (§5, §7) remain design, marked below.
+> **Status: built.** The dual identity, the two streams, the delegated cloud key,
+> the honest verification tiers, root ratification, person-level corroboration, and
+> the `session:` anchor are all in the code (`authorship/identity.py`,
+> `authorship/sessions.py`, `whoami` / `ratify` / `corroborate` / `attest-session`,
+> build journal Steps [45](build-flow.md)–48). It remains an open, drop-in, neutral
+> backing — it protects authorship, commits and identity, and nothing more.
 > This document is the reasoning, in the order the ideas arrived, in the register
 > of its companions ([`thought-flow.md`](thought-flow.md),
 > [`authorship-flow.md`](authorship-flow.md)) — the *why* that came before the code.
@@ -233,10 +234,12 @@ beside it:
   and flips a cloud key from `PROPOSED` to `DELEGATED`; `effective_tier` refuses to
   show DELEGATED unless the latest attestation really is root-signed, so the flag
   cannot out-run its signature.
-- **`sessions.py` / a `session:` anchor** *(next)* — capture the cloud-stream
-  attestation (account, verified email, session) as a witnessed anchor alongside
-  `git:` / `ots:` / `tsa:` in `anchors.py`, verified or honestly reported
-  *unverified*, never faked.
+- **`sessions.py` / a `session:` anchor** *(built — Step 48)* — captures the
+  cloud-stream attestation (account, verified email, session) as a witnessed anchor
+  alongside `git:` / `ots:` / `tsa:` in `anchors.py`: unsigned it resolves
+  *unverified* (never broken, never faked), signed it verifies to its issuer
+  (pinnable) — proof as far as you trust the issuer, never custody. `attest-session`
+  writes one.
 - **`proxy_registry.yaml`** *(next, with the recogniser)* — the recognition-as-identity confidence line is a
   *sensitive, authored, calibrated* threshold (it could mis-identify a person), so
   it carries `requires_two_person` and a `review_due`, governed exactly like the

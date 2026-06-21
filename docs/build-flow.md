@@ -924,6 +924,32 @@ drop-in framework that only protects authorship, commits and identity**:
 
 Exposed as `corroborate_identity` and a `corroborate` CLI verb. 273 tests.
 
+## Step 48 — The session anchor: the cloud stream's account-attestation as a witness
+
+The last frontier piece from Step 44. A record made in a web session has no local
+key, but it runs through an **authenticated channel** - an account, a verified
+email, a session. `session:` records that channel as a record's anchor, the
+cloud-stream sibling of a `git:` commit: where `git:` witnesses *when*, `session:`
+witnesses *through whom*. `sessions.py` builds and verifies a `SessionAttestation`;
+`anchors.py` resolves the `session:` scheme; an `attest-session` CLI writes one.
+
+It carries the same honesty the OTS hook (Step 36) and the delegated key (Step 45)
+do, and never more:
+
+- **Unsigned -> unverified, not broken.** A bare attestation is a *recorded claim*;
+  it resolves as `None` (unverified - trust extends only as far as the platform),
+  never `False`, so it never trips `signal`/`audit`, and never fakes a green.
+- **Signed -> verified to its issuer, pinnable.** With an issuer signature it
+  resolves `True` - but the detail says "proof as far as you trust the issuer, never
+  custody". A session witness is corroboration of a channel, never the proof a root
+  key gives. Tampering and a wrong pinned key both resolve `False`.
+
+281 tests. This closes the dual stream's *time/witness* axis: a web-built record can
+now name both **when** it existed (`git:`) and **through whom** it was produced
+(`session:`), each verified exactly as far as its witness reaches - and the
+framework stays the open, drop-in backing it has been throughout, protecting
+authorship, commits and identity, and nothing more.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

@@ -618,6 +618,22 @@ def cmd_ots_stamp(args: argparse.Namespace) -> int:
     return 0 if result.ok else 1
 
 
+def cmd_attest_session(args: argparse.Namespace) -> int:
+    from .sessions import attest, verify_attestation
+    signer = Signer.load(args.key) if args.key else None
+    att = attest(
+        account=args.account,
+        session_ref=args.session,
+        email=args.email,
+        issuer=args.issuer,
+        signer=signer,
+    )
+    att.write(args.out)
+    print(f"wrote session attestation to {args.out}; anchor records as: session:{args.out}")
+    print("  " + verify_attestation(att).detail)
+    return 0
+
+
 def cmd_anchor(args: argparse.Namespace) -> int:
     statuses = verify_ledger_anchors(Ledger(args.ledger), repo=args.repo)
     if not statuses:
@@ -765,6 +781,15 @@ def build_parser() -> argparse.ArgumentParser:
     qn.add_argument("--signal", action="store_true", help="only the in-bounds (signal) questions")
     qn.add_argument("--noise", action="store_true", help="only the out-of-bounds (noise) questions")
     qn.set_defaults(func=cmd_questions)
+
+    ses = sub.add_parser("attest-session", help="record the cloud stream's account-attestation as a session: anchor")
+    ses.add_argument("--account", required=True, help="e.g. github:you")
+    ses.add_argument("--session", required=True, help="opaque session id / URL")
+    ses.add_argument("--email", help="verified account email")
+    ses.add_argument("--issuer", help="the platform/agent attesting the session")
+    ses.add_argument("--key", help="sign the attestation with the issuer key at this path")
+    ses.add_argument("--out", default="authorship_session.json")
+    ses.set_defaults(func=cmd_attest_session)
 
     an = sub.add_parser("anchor", help="verify each record's external anchor (git today)")
     an.add_argument("--repo", default=".", help="git repo to resolve git: anchors against")
