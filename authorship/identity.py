@@ -41,8 +41,9 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .fingerprint import fingerprint
-from .ledger import IDENTITY_KIND, Ledger
+from .fingerprint import fingerprint, jaccard
+from .ledger import IDENTITY_KIND, NON_WORK_KINDS, Ledger
+from .recognise import RECOGNITION_THRESHOLD
 
 IDENTITY_FILE = "authorship_identity.json"
 
@@ -287,3 +288,106 @@ def effective_tier(
                 "marked ratified but the latest attestation is not root-signed - "
                 "treated as proposed until the root signs it")
     return (tier, why)
+
+
+# Corroboration tiers for whether a work resembles an identity's body of work.
+# These are a PROXY, never proof - the words are kept apart, as everywhere here.
+CORROBORATED = "CORROBORATED"      # resemblance at/above the recognition line
+WEAK = "WEAK"                      # some resemblance, below the line
+UNCORROBORATED = "UNCORROBORATED"  # no resemblance, or no corpus to compare
+
+
+@dataclass
+class IdentityCorroboration:
+    """How strongly a candidate work corroborates an identity - a proxy, not proof."""
+
+    identity_id: str
+    signal: float              # strongest resemblance to the identity's own corpus
+    corpus_size: int           # how many of the identity's works it was compared to
+    closest_id: str | None
+    threshold: float
+
+    @property
+    def tier(self) -> str:
+        if self.corpus_size == 0 or self.signal <= 0:
+            return UNCORROBORATED
+        return CORROBORATED if self.signal >= self.threshold else WEAK
+
+    @property
+    def verdict(self) -> str:
+        if self.corpus_size == 0:
+            return f"UNCORROBORATED - no works on record under {self.identity_id}"
+        if self.tier == CORROBORATED:
+            return (f"CORROBORATED - consistent with {self.identity_id}'s body of "
+                    f"work (resemblance {self.signal:.2f} >= {self.threshold:.2f}) - a "
+                    f"proxy for attribution, never proof of authorship")
+        if self.tier == WEAK:
+            return (f"WEAK - some resemblance to {self.identity_id} "
+                    f"({self.signal:.2f} < {self.threshold:.2f}); not enough to corroborate")
+        return f"UNCORROBORATED - no resemblance to {self.identity_id}'s corpus"
+
+
+def corroborate_identity(
+    text: str,
+    ledger: Ledger,
+    identity: "Identity | str | None" = None,
+    *,
+    root: str | Path = ".",
+    threshold: float = RECOGNITION_THRESHOLD,
+) -> IdentityCorroboration:
+    """The system's *own* read on whether a work belongs to an identity.
+
+    This is the corroboration half of mutual identity: not the person asserting
+    "this is mine", but the framework independently recognising the work as
+    consistent with the identity's **own imprinted corpus**. It reuses the exact
+    fingerprint/MinHash recognition the framework already applies to works (and the
+    same authored, calibrated `RECOGNITION_THRESHOLD` - no new threshold liability),
+    scoped to the works authored under the identity's registered names.
+
+    Three commitments keep it open, neutral and safe - the boundary the rest of the
+    framework draws (Steps 15, 39, 40):
+
+      * **Proxy, never proof.** Resemblance corroborates attribution; the only proof
+        of identity is a custody signature. "corroborate" and "proof" stay apart.
+      * **Places the work, never the person.** It scores a work's resemblance to a
+        *published* corpus the person themselves imprinted (opt-in, self-owned); it
+        does not model, rank or profile a human.
+      * **Descriptive, never a gate.** A low signal withholds corroboration; it
+        never bars a commit or a person.
+
+    Portable by construction: pass any identity (or rely on the on-disk binding), so
+    the framework stays a drop-in backing for whoever runs it, wired to no one.
+    """
+    if isinstance(identity, Identity):
+        ident_obj = identity
+    elif isinstance(identity, str):
+        disk = Identity.read(root)
+        ident_obj = disk if (disk and disk.id == identity) else Identity(
+            id=identity, names=[identity]
+        )
+    else:
+        ident_obj = Identity.read(root)
+        if ident_obj is None:
+            raise ValueError(
+                "no identity given and no authorship_identity.json on disk"
+            )
+
+    names = set(ident_obj.names) or {ident_obj.id}
+    fp = fingerprint(text)
+    corpus = [r for r in ledger.records
+              if r.kind not in NON_WORK_KINDS and r.author in names]
+    best = 0.0
+    closest = None
+    for r in corpus:
+        exact = (fp.content_hash == r.content_hash
+                 or fp.normalized_hash == r.normalized_hash)
+        sim = 1.0 if exact else jaccard(tuple(fp.signature), tuple(r.signature))
+        if sim > best:
+            best, closest = sim, r.id
+    return IdentityCorroboration(
+        identity_id=ident_obj.id,
+        signal=round(best, 4),
+        corpus_size=len(corpus),
+        closest_id=closest,
+        threshold=threshold,
+    )

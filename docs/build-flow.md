@@ -896,6 +896,34 @@ it and refreshes the manifest. The two-stream picture is now complete end to end
 computer/custody, cloud/proposed, and cloud/ratified, each in its own honest word.
 267 tests; the loop from "this is the cloud's key" to "the root says so" is closed.
 
+## Step 47 — Person-level corroboration: the system's own recognition (a proxy)
+
+The cryptographic half of mutual identity (assertion × corroboration) was in place;
+this adds the *corroboration* half — the framework's own, independent read on
+whether a work belongs to an identity, so identity is not only "the human says so"
+but "the system, unprompted, recognises it too." `corroborate_identity` reuses the
+exact fingerprint/MinHash recognition the repo already applies to works — and the
+*same* authored, calibrated `RECOGNITION_THRESHOLD`, so it adds **no new threshold
+liability** — scoped to the works imprinted under the identity's own names.
+
+This is the step that walks closest to Step 39's refused line ("model a person to
+steer them"), so the boundary is built in, not promised. It stays an **open,
+drop-in framework that only protects authorship, commits and identity**:
+
+- **Proxy, never proof** — resemblance corroborates attribution; only a custody
+  signature proves identity. `CORROBORATED` / `WEAK` / `UNCORROBORATED` are kept in
+  their own words, never "proven".
+- **Places the work, never the person** — it scores a work against a *published*
+  corpus the person themselves imprinted (opt-in, self-owned); it does not model,
+  rank, profile or steer a human (Steps 39–40).
+- **Descriptive, never a gate** — a low signal withholds corroboration; it never
+  bars a commit or a person.
+- **Portable, wired to no one** — it takes any identity (or the on-disk binding),
+  so the backing serves whoever runs it (Step 15). The code is owner-agnostic; only
+  the *data* (`authorship_identity.json`) names a person.
+
+Exposed as `corroborate_identity` and a `corroborate` CLI verb. 273 tests.
+
 ## The through-line
 
 > Imprint your information as you make it; record honestly *how* it was produced

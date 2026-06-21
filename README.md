@@ -741,6 +741,7 @@ python -m authorship status                          # one screen: signal + chai
 python -m authorship streams                         # human vs mirror streams + parallelism
 python -m authorship whoami                          # the identity bound to your keys (computer + cloud streams)
 python -m authorship ratify --key .authorship_key    # root-sign your identity: authorise its delegated cloud key(s)
+python -m authorship corroborate work.md --id identity:you  # the system's own read: does this resemble your corpus? (a proxy)
 python -m authorship gauge input.txt                 # new? purpose? coherent? -> signal vs noise
 python -m authorship trace <record-id>               # the thread: ancestors + descendants
 python -m authorship find --source mirror --type code  # filter the record by any attribute

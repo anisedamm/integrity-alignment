@@ -224,9 +224,11 @@ beside it:
   tamper-evidence and ratification. The registry-of-self of §2.
 - **`whoami`** *(built)* — read the binding back: the streams, the verification,
   each key's tier.
-- **`recognise.py` (extend)** *(next)* — recognise against an *identity's bound
-  corpus*, person-level, returning the same proxy-tiered result it already gives
-  for works. The §3 corroboration signal; it stays a proxy, never proof.
+- **person-level corroboration** *(built — Step 47)* — `corroborate_identity`
+  recognises a work against an *identity's own imprinted corpus*, reusing the same
+  `RECOGNITION_THRESHOLD` (no new threshold), returning `CORROBORATED` / `WEAK` /
+  `UNCORROBORATED`. The §3 corroboration signal: a proxy, never proof; it places
+  the work, never the person; descriptive, never a gate; portable, wired to no one.
 - **delegation, ratified** *(built — Step 46)* — `ratify` root-signs the binding
   and flips a cloud key from `PROPOSED` to `DELEGATED`; `effective_tier` refuses to
   show DELEGATED unless the latest attestation really is root-signed, so the flag

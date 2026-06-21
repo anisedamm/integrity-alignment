@@ -20,6 +20,9 @@ from authorship import (
     classify_key,
     effective_tier,
     ratify,
+    corroborate_identity,
+    CORROBORATED,
+    UNCORROBORATED,
     IDENTITY_KIND,
     ROLE_ROOT,
     ROLE_DELEGATED,
@@ -217,3 +220,57 @@ def test_effective_tier_leaves_root_key_alone():
     ident = _identity()
     assert effective_tier(ident, "SHA256:rootkeyfingerprint",
                           root_ratified=False)[0] == TIER_KEY_VERIFIED
+
+
+# --- Person-level corroboration (the system's own recognition, a proxy) --------
+
+_WORK = ("Integrity is a hash and is proof. Authorship is a similarity and is a "
+         "proxy. A timestamp is an order and is proof only as far as its anchor.")
+
+
+def test_corroborates_a_work_consistent_with_the_identitys_corpus(tmp_path):
+    led = _ledger(tmp_path)
+    led.register(artifact_id="w1", author="anise.damm", title="W1", text=_WORK)
+    ident = _identity()                       # names include anise.damm
+    c = corroborate_identity(_WORK, led, ident)
+    assert c.tier == CORROBORATED and c.signal == 1.0 and c.closest_id == "w1"
+    assert "proxy" in c.verdict and "never proof" in c.verdict
+
+
+def test_unrelated_work_is_not_corroborated(tmp_path):
+    led = _ledger(tmp_path)
+    led.register(artifact_id="w1", author="anise.damm", title="W1", text=_WORK)
+    c = corroborate_identity("totally unrelated text about gardening tomatoes",
+                             led, _identity())
+    assert c.tier != CORROBORATED
+
+
+def test_empty_corpus_is_uncorroborated(tmp_path):
+    led = _ledger(tmp_path)
+    c = corroborate_identity(_WORK, led, _identity())
+    assert c.tier == UNCORROBORATED and c.corpus_size == 0
+
+
+def test_corroboration_is_scoped_to_the_identitys_names(tmp_path):
+    led = _ledger(tmp_path)
+    led.register(artifact_id="w1", author="someone.else", title="W1", text=_WORK)
+    c = corroborate_identity(_WORK, led, _identity())   # anise.damm, not someone.else
+    assert c.corpus_size == 0 and c.tier == UNCORROBORATED
+
+
+def test_portable_accepts_identity_object_id_string_or_disk(tmp_path):
+    led = _ledger(tmp_path)
+    led.register(artifact_id="w1", author="solo", title="W1", text=_WORK)
+    # an id string falls back to treating it as a single name when no binding matches
+    c = corroborate_identity(_WORK, led, "solo", root=tmp_path)
+    assert c.identity_id == "solo" and c.tier == CORROBORATED
+    # and reads the on-disk binding when nothing is passed
+    _identity().write(tmp_path)
+    led.register(artifact_id="w2", author="anise.damm", title="W2", text=_WORK)
+    c2 = corroborate_identity(_WORK, led, root=tmp_path)
+    assert c2.identity_id == "identity:anise" and c2.tier == CORROBORATED
+
+
+def test_corroborate_without_identity_or_disk_raises(tmp_path):
+    with pytest.raises(ValueError):
+        corroborate_identity(_WORK, _ledger(tmp_path), root=tmp_path)

@@ -57,6 +57,7 @@ from .identity import (
     verify_identity,
     effective_tier,
     ratify,
+    corroborate_identity,
     IDENTITY_FILE,
 )
 from .provenance import SOURCE_AUTHOR
@@ -588,6 +589,16 @@ def cmd_ratify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_corroborate(args: argparse.Namespace) -> int:
+    # the system's own read on whether a work is consistent with an identity's
+    # corpus - a proxy for attribution, descriptive and never a gate
+    result = corroborate_identity(_read(args.file), Ledger(args.ledger), args.id, root=args.root)
+    print(result.verdict)
+    if result.closest_id:
+        print(f"  closest work: {result.closest_id}  (corpus of {result.corpus_size})")
+    return 0
+
+
 def cmd_gauge(args: argparse.Namespace) -> int:
     ledger = Ledger(args.ledger)
     text = _read(args.file)
@@ -814,6 +825,12 @@ def build_parser() -> argparse.ArgumentParser:
     ra.add_argument("--delegate", help="comma-separated delegate fingerprints (default: all)")
     ra.add_argument("--manifest", default="MANIFEST.md", help="manifest to refresh after ratifying")
     ra.set_defaults(func=cmd_ratify)
+
+    cb = sub.add_parser("corroborate", help="the system's own read: does this work resemble an identity's corpus? (a proxy)")
+    cb.add_argument("file")
+    cb.add_argument("--id", help="identity id (defaults to the on-disk binding)")
+    cb.add_argument("--root", default=".", help="directory holding authorship_identity.json")
+    cb.set_defaults(func=cmd_corroborate)
 
     ga = sub.add_parser("gauge", help="gauge an input: new? purpose? coherent? signal vs noise")
     ga.add_argument("file")
